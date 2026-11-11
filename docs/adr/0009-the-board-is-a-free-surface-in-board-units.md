@@ -1,9 +1,9 @@
-# The board is a free canvas: Notes keep their own position in board units
+# The Board is a free surface: Notes keep their own position in board units
 
 ## Context
 
 A board for brainstorming has two halves: getting ideas down (ADR-0008), then moving them around
-until groups appear. A fixed grid or list makes the second half impossible; a free canvas makes the
+until groups appear. A fixed grid or list makes the second half impossible; a free surface makes the
 gestures compete with each other.
 
 ## Decision
@@ -18,15 +18,17 @@ gestures compete with each other.
 
   | Gesture | On empty board | On a Note |
   | --- | --- | --- |
-  | Tap | new Note (ADR-0008) | edit it |
+  | Tap | new Note; during a Chain, commits the current one and starts a new Chain here (ADR-0008) | edit it; during a Chain, commits the current one first |
   | Drag | pan | pan |
   | Long-press, then drag | — | move it, brought to the front |
   | Pinch | zoom | zoom |
 
 - A Note's **Colour** is one of a short fixed set, stored by name, defaulting to yellow. It is chosen
-  from a row of swatches shown with the Note being edited, never from a picker dialog.
+  from a row of swatches shown with the Note being edited, beside its delete button (ADR-0008), never
+  from a picker dialog.
 - Notes and Boards are Room tables: Notes are read per Board and written one at a time as they move,
-  which is the template's test for a table (`docs/optional-modules.md`, *How to decide*).
+  which is the template's test for a table (`docs/optional-modules.md`, *How to decide*). Boards are a
+  table because Notes reference them.
 
 ## Alternatives
 

@@ -16,16 +16,18 @@ was extracted from and the first app built from it settled on exactly this split
 
 ## Status
 
-- [ ] **Phase 0** — Skeleton: the template's Items, photos, reminders and backup export stripped,
-  platform Auto Backup in their place; Room kept with the Board and Note tables and one default
-  Board; Brainstorm's palette and mark
+- [ ] **Phase 0** — Skeleton: the template's Items, photos, reminders and backup export/restore
+  stripped, the `BackupAgent` reduced to checkpointing the WAL; Room kept with the Board and Note
+  tables and one default Board; the tip's ask moved to the Board; *Restore to default* made
+  undoable; Brainstorm's palette and mark
 - [ ] **Phase P** — The pipeline: repository setup, upload key, Play entry, secrets, a green internal upload
 - [ ] **Phase 1** — The Chain on one Board (ADR-0008): tap or `+` to place a Note, type on it,
   Enter commits and opens the next, the Board pans above the keyboard, every keystroke saved, tap a
-  Note to edit, clear it to delete with undo (ADR-0010)
+  Note to edit, delete it from its editing row or by clearing it, with undo (ADR-0010)
 - [ ] **Phase 2** — Arranging (ADR-0009): pan, pinch zoom, long-press to drag, Colours
-- [ ] **Phase 3** — Several Boards: the Board list, a new Board opens straight onto its canvas,
-  names edited in place, delete with undo ← **the door: closed testing opens after this phase**
+- [ ] **Phase 3** — Several Boards: the Board list from the Board's top bar, a new Board opens
+  straight onto an empty surface, names edited in place, delete with undo ← **the door: closed
+  testing opens after this phase**
 - [ ] **Phase N** — Ship shape: listing, screenshots, the App content answers
 
 ---
@@ -115,12 +117,20 @@ introduces the behaviour owns saying so.
 ## Phase 0 — Skeleton
 
 The template's placeholder domain goes, with every module Brainstorm does not use: photos and the
-media pipeline, reminders and WorkManager, the backup export/restore screens and the custom
-`BackupAgent`, with platform Auto Backup in their place. ADR-0001, 0002, 0003 and 0005 get their
-amendments as their modules go. Room stays, because Notes are read per Board and written one at a
-time (ADR-0009): schema 1 holds `Board` and `Note` from the start, so phase 3 adds screens rather
-than a migration. The app opens on a single default Board. The palette and the mark are chosen here,
-as a design question put to the owner with options.
+media pipeline, reminders and WorkManager, and the backup export/restore screens with their
+manifest. The custom `BackupAgent` stays, reduced to checkpointing the WAL before the platform backs
+up the database. ADR-0002, 0003, 0005 and 0007 get their amendments as their modules go. ADR-0005's
+records that the agent only checkpoints the WAL, that Auto Backup carries the database and the
+preferences store, and that there is no manual export. ADR-0007's moves the tip's ask from the Items
+screen to the Board, after the 30th Note created and still once per install, and flips its "asked
+once more after a move" consequence, since the answer now travels with Auto Backup.
+
+Settings' *Restore to default* loses its confirmation dialog: it resets at once with an *Undo*
+snackbar (ADR-0010). Room stays, because Notes are read per Board and written one at a time
+(ADR-0009). Schema 1 already holds every column phases 1–3 need: a Note's Colour, stacking order and
+deleted-at; a Board's name, pan x/y, zoom and deleted-at. So later phases add screens rather than
+migrations. The app opens on a single default Board. The palette and the mark are chosen here, as a
+design question put to the owner with options.
 
 ## Phase P — The pipeline
 
@@ -132,20 +142,22 @@ upload.
 
 The one mechanism the app exists for, on one Board, and nothing else. Readings: a run of twenty
 Notes typed with Enter on `pixel-api36` and `small-api30`, on Gboard and on the AOSP keyboard; the
-typed Note never under the keyboard; process death mid-Chain keeps the text; no window but the
-Board's appears at any point (`dumpsys window`). Tests: Slot placement never overlaps a Note and
-wraps under the Chain's first Note.
+typed Note never under the keyboard; hiding the keyboard, by the first Back or the keyboard's own
+hide key, ends the Chain like Back; process death mid-Chain keeps the text; a kill during the undo
+window leaves no deleted Note after the next start; no window but the Board's appears at any point
+(`dumpsys window`). Tests: Slot placement never overlaps a Note and wraps under the Chain's first
+Note at the row width it is given.
 
 ## Phase 2 — Arranging
 
-The gestures of ADR-0009 and the Colour swatches. Tests: the board-to-screen transform round-trips
-at every zoom. Readings: the gesture table on the emulators, and frame timing while dragging on a
+The gestures of ADR-0009, and the Colour swatches added to the editing row beside delete. Tests:
+the board-to-screen transform round-trips at every zoom. Readings: the gesture table on the emulators, and frame timing while dragging on a
 Board of 200 Notes on the test phone, since an emulator renders in software.
 
 ## Phase 3 — Several Boards
 
-The Board list as the new start screen, reopening the last Board used; a new Board with a default
-name edited in place; delete with undo. Then the door: closed testing.
+The Board list, reached from the Board's top bar; the app still opens on the last Board used. A
+new Board with a default name edited in place; delete with undo. Then the door: closed testing.
 
 ## Not in this plan
 
@@ -153,4 +165,5 @@ name edited in place; delete with undo. Then the door: closed testing.
   Backup is the platform's Auto Backup.
 - **Ads**, ever.
 - **Images, drawings or attachments** on Notes, **arrows** between Notes, and **reminders**.
-- **A pop-up of any kind** (ADR-0008, ADR-0010).
+- **A pop-up of any kind** (ADR-0008, ADR-0010). Play's purchase sheet for the Tip is the one
+  exception: system UI the app cannot replace.
