@@ -111,20 +111,6 @@ note; the feature it made possible is. A release where nothing user-visible chan
 heading — rename it and say so in one line, so the decision is deliberate rather than made by
 default.
 
-### 0.2.0 — Brainstorm's own colours
-
-**English** — 52/500:
-
-```
-New colours: indigo and amber, with a matching icon.
-```
-
-**Polish** — 51/500:
-
-```
-Nowe kolory: indygo i bursztyn, z dopasowaną ikoną.
-```
-
 ### 0.1.0 — the first build
 
 **English** — 18/500:
@@ -139,16 +125,16 @@ The first release.
 Pierwsze wydanie.
 ```
 
-### 0.2.0 — opens on a Board
+### 0.2.0 — opens on a Board, in its own colours
 
-**English** — 63/500:
-
-```
-Brainstorm now opens straight on a board, ready for your notes.
-```
-
-**Polish** — 70/500:
+**English** — 117/500:
 
 ```
-Brainstorm otwiera się teraz od razu na tablicy, gotowej na karteczki.
+Brainstorm now opens straight on a board, ready for your notes, in new indigo and amber colours with a matching icon.
+```
+
+**Polish** — 128/500:
+
+```
+Brainstorm otwiera się teraz od razu na tablicy, gotowej na karteczki, w nowych kolorach indygo i bursztynu, z dopasowaną ikoną.
 ```
