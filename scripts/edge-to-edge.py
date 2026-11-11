@@ -177,12 +177,6 @@ def api_level() -> int:
 # wrong name — see [usable_configs].
 GESTURE_MIN_API = 29
 
-# `POST_NOTIFICATIONS` is Android 13. Below it the permission does not exist, `pm grant` fails with
-# a non-zero exit, and there is nothing to grant anyway: notifications are on until an owner turns
-# them off, so the banner the grant below exists to avoid cannot appear. The first nightly matrix
-# run died here on API 26, one minute in.
-POST_NOTIFICATIONS_MIN_API = 33
-
 # Per-app languages are Android 13, and so is `cmd locale set-app-locales`. Below it there is no
 # per-app locale to hand back, and `shell()` raising on the missing command would kill `--restore`
 # (here and in `screenshots.py`) before it put rotation and Do Not Disturb back.
@@ -783,60 +777,25 @@ def relaunch() -> None:
     repin_rotation()  # `-S` is a force-stop, and a force-stop costs the rotation — see [repin_rotation]
 
 
-# The two needles the isolation step is built on, both from the shell rather than from any screen.
-# The bottom bar is drawn only while `onDetailScreen` is false (Navigation.kt), so finding a tab in
-# it is exactly the question "is a top-level destination on screen?" — and [HOME_TAB] is the bar's
-# first item, the one the back stack is rooted at. Naming them here rather than inline is what lets
-# a locale run translate them with the rest of the table.
-TAB_BAR = "Items"
-HOME_TAB = "Items"
+# The needle the isolation step is built on: the Board's default name, which only the Board's top
+# bar shows. The Board is the root of the back stack and there is no tab bar, so "is the Board's name
+# on screen?" is the whole question "are we home?". Named here so a locale run translates it.
+HOME_NEEDLE = "My board"
 
-# The top-level destinations, named so [tap] can tell a tab from anything else it is asked to
-# press. Two things follow from being on this list, and both are about a tab label being a *short*
-# string that other strings can quote: the needle is matched exactly rather than by substring
-# ([find]'s `exact`), and the tap is not believed until the tab it names reports itself selected
-# ([showing_tab]). Kept as the English literals the scene table is written in — translation happens
-# inside [find], one layer down.
-#
-# Exactness narrows the trap without closing it. Translation routinely makes a tab label collide
-# with some other string on a screen — a two-word English label can become a one-word translation
-# that is also a button somewhere — and where that happens, [showing_tab] turns it into a *failed
-# scene* rather than a wrong screenshot. That is the division of labour: exactness is the fix, the
-# assertion is what makes the next collision survivable.
-TAB_NEEDLES = (HOME_TAB, "Settings")
+# Kept for [tap]'s exact-match-and-verify path; Brainstorm has no tabs, so nothing is on it.
+TAB_NEEDLES: tuple[str, ...] = ()
 
-# How many times [return_to_home] may press back before it gives up. Six covers the deepest route in
-# the app (Settings → Licences → one licence, plus a dialog and an IME) with room to spare; it is a
-# bound rather than a target, and hitting it is a failure and not a retry budget.
+# How many times [return_to_home] may press back before it gives up. Covers the deepest route
+# (Board → Settings → Licences → one licence) with room for an IME and a snackbar.
 BACK_BOUND = 6
 
 
 def showing_home(nodes: list[Node]) -> bool:
-    """Is the *Home* tab the selected one, rather than merely some top-level tab?
-
-    The distinction is the whole reason this exists. A restored back stack does not have to be a
-    detail route — it can be another *tab*, which has the tab bar, passes every "are we at
-    the shell?" check, and is still the wrong screen for `home`, `home-bottom` and every scene that
-    taps *Edit* on a profile card.
-
-    The selected navigation item carries no text of its own, so this is geometry: the one node in
-    the dump with `selected="true"` is the current tab, and the *Home* label is inside it exactly
-    when Home is that tab.
-    """
-    return showing_tab(nodes, HOME_TAB)
+    return find(nodes, HOME_NEEDLE, exact=True) is not None
 
 
 def showing_tab(nodes: list[Node], needle: str) -> bool:
-    """Is the tab called `needle` the selected one?
-
-    [showing_home]'s geometry, asked about any tab rather than only about the root — which is what
-    turns a tab tap from "something on screen moved" into "the app is on that tab". Without it, a
-    mis-tap that opens a sheet counts as movement, and the run reports every scene reached while
-    some of them photographed the wrong screen entirely.
-
-    Exact, because the whole point is to not be fooled by a label quoted inside another string —
-    the same reason the tap itself is exact. See [TAB_NEEDLES].
-    """
+    """Is the tab called `needle` the selected one? Unused while [TAB_NEEDLES] is empty."""
     label = find(nodes, needle, exact=True)
     if label is None:
         return False
@@ -845,41 +804,18 @@ def showing_tab(nodes: list[Node], needle: str) -> bool:
 
 
 def return_to_home() -> None:
-    """Put the app on the Home tab, or fail the scene saying so.
+    """Put the app on the Board, or fail the scene saying so.
 
-    **What it found, which is not what it was written to fix.** It was written on the reading that
-    `am start -S -f 0x10008000` does not clear a restored Nav3 back stack. Checked directly — walk
-    into a detail screen, relaunch; switch tab, relaunch — and **both came back on the root**. So
-    the flags do their job, and a cell that relaunches into the same wrong screen over and over is
-    better explained by a notification than by the stack: a reminder that re-arms at process start
-    and is already past fires immediately, posting a fresh heads-up over *every* scene rather than
-    poisoning one. [set_dnd] is the fix for that, and this is the check that says so — it
-    prints when it has to correct anything, so a run that never prints is evidence about the
-    relaunch and not merely the absence of a complaint.
-
-    **`KEYCODE_BACK` alone is not the fix**, which is why this is bounded and checks first. Backing
-    past Home exits to the launcher and makes every following scene worse, so the loop presses back
-    only while the shell is *not* on screen, and stops the moment it is.
-
-    Failing loudly is the other half. A driver that cannot find Home must not tap into whatever is
-    open — that produces a screenshot of the wrong screen under the right name, which is worse than
-    a skipped scene because it is evidence that looks like evidence.
+    Bounded, and checks before every Back: backing past the Board exits to the launcher and makes
+    every following scene worse. Failing loudly is the other half — a screenshot of the wrong screen
+    under the right name is worse than a skipped scene.
     """
     for _ in range(BACK_BOUND + 1):
-        nodes = dump_ui()
-        if find(nodes, TAB_BAR) is not None:
-            break
+        if showing_home(dump_ui()):
+            return
         back()
-    else:
-        visible = ", ".join(sorted({n.label for n in dump_ui() if n.package == PACKAGE and n.label})[:20])
-        raise StepFailed(f"never reached a top-level tab in {BACK_BOUND} backs; on screen: {visible}")
-
-    if not showing_home(nodes):
-        # Only paid when it is actually owed. `tap` verifies by asking the screen whether anything
-        # moved, and on the common path — already at Home — that is three taps and three dumps for
-        # nothing, which is minutes across a four-cell matrix.
-        print("     (restored off Home; corrected)")
-        tap(HOME_TAB)
+    visible = ", ".join(sorted({n.label for n in dump_ui() if n.package == PACKAGE and n.label})[:20])
+    raise StepFailed(f"never reached the Board in {BACK_BOUND} backs; on screen: {visible}")
 
 
 # How far [tap] will scroll looking for a needle, and how many dumps it takes before an unchanged
@@ -1219,26 +1155,11 @@ def reset_to_seeded() -> None:
     """
     wipe()
     for label in SEED_WALK:
-        # `tap` scrolls when it cannot find its target, which is what reaches *Add the sample data*:
-        # the sample-data block is the debug-only tail of a scrolling Settings column.
+        # `tap` scrolls when it cannot find its target, which is what reaches *Seed sample notes*:
+        # the debug-only tail of a scrolling Settings column.
         tap(label)
     settle(1.0)
 
-    # Last, because `pm grant` can kill the process and everything above is a tap sequence that
-    # would die with it. Every caller relaunches before its next screenshot, so the app picks the
-    # permission up cleanly.
-    #
-    # `pm clear` revokes POST_NOTIFICATIONS, and a denied notification permission is *visible*: a
-    # screen that explains it grows a "notifications are off" banner, and its button's label can
-    # collide with a needle a later scene taps — which then launches the system's notification
-    # settings, so the next scene photographs the Settings app and the one after fails with an empty
-    # node list, the foreground no longer being this package. Granting it back is also the honest
-    # state: a seeded install stands in for an app
-    # in use, not for one whose permission was just refused. The `empty` suite is the deliberate
-    # exception and keeps the denied state, because there it is the truth of a first run.
-    if api_level() >= POST_NOTIFICATIONS_MIN_API:
-        shell(f"pm grant {PACKAGE} android.permission.POST_NOTIFICATIONS")
-        settle(0.5)
     global _SEEDED
     _SEEDED = ""
 
@@ -1439,9 +1360,6 @@ class Scene:
 # The order matters only in that each scene starts from a relaunch, so they are independent.
 SCENES = [
     # --- the screen with no Scaffold at all, reachable only by lying to the schema guard --------
-    #
-    # `SchemaMismatchScreen` is the one screen outside a `Scaffold` — it pads itself — so it is
-    # exactly the outlier this matrix exists to look at, and there is no route to it through the UI.
     Scene(
         "schema-mismatch",
         "chrome-free",
@@ -1455,33 +1373,25 @@ SCENES = [
         suite="mismatch",
     ),
 
-    # --- a wiped install: the empty states, which no seeded run can show ------------------------
-    Scene("items-empty", "tab", [("wipe", "")], suite="empty"),
+    # --- a wiped install: the default Board with no Notes on it ---------------------------------
+    Scene("board-empty", "board", [("wipe", "")], suite="empty"),
 
-    # --- the tabs ------------------------------------------------------------------------------
-    Scene("items", "tab", []),
-    Scene("items-bottom", "tab", [("swipe_end", "")]),
-    Scene("settings", "tab", [("tap", "Settings")]),
-    Scene("settings-bottom", "tab", [("tap", "Settings"), ("swipe_end", "")]),
+    # --- the Board: a top bar and a surface of Notes, no bottom bar -----------------------------
+    Scene("board", "board", []),
 
-    # --- detail screens: no bottom bar, so the navigation-bar inset is the app's own problem ----
-    Scene("item-detail", "detail", [("tap", "First item")]),
-    Scene("backup", "detail", [("tap", "Settings"), ("tap", "Backup and restore")]),
+    # --- pushed screens: a back arrow, and the navigation-bar inset is the screen's own ----------
+    Scene("settings", "detail", [("tap", "Settings")]),
+    Scene("settings-bottom", "detail", [("tap", "Settings"), ("swipe_end", "")]),
+    Scene(
+        "settings-restored",
+        "detail",
+        # The Undo snackbar sits on the bottom edge, where the navigation bar is. Restoring a
+        # seeded install changes nothing the next scene relies on: it already runs at the defaults.
+        [("tap", "Settings"), ("tap", "Restore default settings"), ("wait", "1.5")],
+    ),
     Scene("support", "detail", [("tap", "Settings"), ("tap", "Help and feedback")]),
     Scene("licences", "detail", [("tap", "Settings"), ("tap", "Open-source licences")]),
     Scene("licences-bottom", "detail", [("tap", "Settings"), ("tap", "Open-source licences"), ("swipe_end", "")]),
-
-    # --- forms: the keyboard is an inset too, and this is where `imePadding` is proved ----------
-    Scene("item-editor", "form", [("tap", "Add an item")]),
-    Scene("item-editor-bottom", "form", [("tap", "Add an item"), ("swipe_end", "")]),
-    Scene(
-        "item-editor-keyboard",
-        "form",
-        # Focus the first field and wait for the keyboard to finish animating in. This is the scene
-        # that catches a window being *panned* instead of resized — the top bar, Save button and all,
-        # slides off the top of the screen and only a screenshot shows it.
-        [("tap", "Add an item"), ("tap_field", "0"), ("wait", "1.5")],
-    ),
 ]
 
 
@@ -1507,7 +1417,7 @@ PROMPT_DISMISS: "str | None" = None
 
 # The walk from a wiped install to the seeded fixture: into Settings and through the debug-only
 # sample-data block at the end of it. Extend this as your app grows a first-run wizard in front of it.
-SEED_WALK = ("Settings", "Seed sample data")
+SEED_WALK = ("Settings", "Seed sample notes")
 
 
 def require_bcp47(tag: str) -> None:
@@ -1571,7 +1481,7 @@ def load_strings(locale: str | None) -> dict[str, str]:
 
 def scene_needles() -> set[str]:
     """Every string this driver will look for on screen, across all suites."""
-    needles = {TAB_BAR, HOME_TAB, *SEED_WALK}
+    needles = {HOME_NEEDLE, *SEED_WALK}
     if PROMPT_DISMISS is not None:
         needles.add(PROMPT_DISMISS)
     for scene in SCENES:
