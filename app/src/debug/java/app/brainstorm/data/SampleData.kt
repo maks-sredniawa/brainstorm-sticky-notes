@@ -1,33 +1,41 @@
 package app.brainstorm.data
 
-/**
- * Rows to develop and screenshot against. Debug-only.
- *
- * **Deterministic on purpose** — the same titles in the same order every time. A seeder that
- * randomises produces a different screenshot on every run, which makes an image diff useless and
- * turns a screenshot suite from a check into decoration.
- */
+import java.time.Instant
+
+/** Notes to develop and screenshot against. Deterministic, so screenshots can be compared. */
 object SampleData {
-    private val titles =
+    private val notes =
         listOf(
-            "First item",
-            "Second item",
-            "An item with a longer title, to see how a row wraps",
+            Triple("Morning standup notes on paper", 24f, 24f) to NoteColour.YELLOW,
+            Triple("Ask the team", 208f, 40f) to NoteColour.ORANGE,
+            Triple("A longer idea, to see how the text wraps inside a Note of fixed width", 32f, 200f) to
+                NoteColour.PINK,
+            Triple("Try it outdoors", 216f, 232f) to NoteColour.GREEN,
+            Triple("Budget", 40f, 420f) to NoteColour.BLUE,
+            Triple("Later", 220f, 440f) to NoteColour.GREY,
         )
 
-    suspend fun seed(repository: ItemRepository) {
-        wipe(repository)
-        for ((index, title) in titles.withIndex()) {
-            repository.save(
-                ItemEntity(
-                    title = title,
-                    notes = if (index == 0) "Some notes, so the list has two lines in it." else null,
-                ),
-            )
-        }
+    suspend fun seed(repository: BoardRepository) {
+        val board = repository.boardToOpen()
+        repository.clearBoard(board.id)
+        val now = Instant.parse("2026-11-01T09:00:00Z")
+        repository.addNotes(
+            notes.mapIndexed { index, (note, colour) ->
+                val (text, x, y) = note
+                Note(
+                    boardId = board.id,
+                    text = text,
+                    x = x,
+                    y = y,
+                    stackOrder = index.toLong(),
+                    colour = colour,
+                    createdAt = now.plusSeconds(index.toLong()),
+                )
+            },
+        )
     }
 
-    suspend fun wipe(repository: ItemRepository) {
-        for (item in repository.all()) repository.delete(item)
+    suspend fun wipe(repository: BoardRepository) {
+        repository.clearBoard(repository.boardToOpen().id)
     }
 }

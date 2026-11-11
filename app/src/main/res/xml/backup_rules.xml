@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Auto Backup up to Android 11. The sidecars are left out because AppBackupAgent has already
+     checkpointed the log into the database; data_extraction_rules.xml says the same for 12+. -->
+<full-backup-content>
+    <exclude domain="database" path="brainstorm.db-wal" />
+    <exclude domain="database" path="brainstorm.db-shm" />
+</full-backup-content>

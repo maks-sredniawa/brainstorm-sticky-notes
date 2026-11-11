@@ -1,6 +1,7 @@
 package app.brainstorm.data
 
 import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -43,28 +44,23 @@ class AppPreferences(
     internal object Keys {
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val MATERIAL_YOU = booleanPreferencesKey("material_you")
-        val REMINDERS_ENABLED = booleanPreferencesKey("reminders_enabled")
         val ONBOARDING_DONE = booleanPreferencesKey("onboarding_done")
-        val BACKUP_FOLDER_URI = stringPreferencesKey("backup_folder_uri")
         val TIP_ASKED = booleanPreferencesKey("tip_asked")
+        val LAST_BOARD_ID = stringPreferencesKey("last_board_id")
 
         /** What *Restore to default* removes: everything the user chose, so each reads its default again. */
         val SETTINGS: List<Preferences.Key<*>> =
             listOf(
                 THEME_MODE,
                 MATERIAL_YOU,
-                REMINDERS_ENABLED,
             )
 
-        /**
-         * What *Restore to default* leaves alone: live state, one-time asks, and anything pointing at
-         * a grant the system holds, which a reset would orphan rather than undo.
-         */
+        /** What *Restore to default* leaves alone: live state and one-time asks. */
         val KEPT: List<Preferences.Key<*>> =
             listOf(
                 ONBOARDING_DONE,
-                BACKUP_FOLDER_URI,
                 TIP_ASKED,
+                LAST_BOARD_ID,
             )
     }
 
@@ -91,34 +87,17 @@ class AppPreferences(
      */
     val materialYou: Flow<Boolean> = store.data.map { it[Keys.MATERIAL_YOU] ?: false }
 
-    /**
-     * Whether the user has opted into reminders.
-     *
-     * Separate from the OS notification permission on purpose, and both are checked before anything
-     * is posted. The permission answers "may we", this answers "did they ask us to" — and a user who
-     * granted the permission once and turned reminders off in the app has not revoked the permission.
-     */
-    val remindersEnabled: Flow<Boolean> = store.data.map { it[Keys.REMINDERS_ENABLED] ?: false }
-
     /** Whether first-run setup has been completed. */
     val onboardingDone: Flow<Boolean> = store.data.map { it[Keys.ONBOARDING_DONE] ?: false }
 
     /**
-     * The tree Uri the user picked for automatic backups, if any.
-     *
-     * Stored as a string because that is what `Uri.toString()`/`Uri.parse()` round-trip, and because
-     * the persisted permission grant it refers to is held by the system, not here. A stored Uri whose
-     * grant has been revoked reads back fine and fails at write time — so treat this as a *hint*, and
-     * handle the failure where the write happens.
-     */
-    val backupFolderUri: Flow<String?> = store.data.map { it[Keys.BACKUP_FOLDER_URI] }
-
-    /**
-     * Whether the home screen's one tip ask has been answered, either way (ADR-0007). It does not reach
-     * the next phone: `AppBackupAgent` backs up only the database and the thumbnails (ADR-0005), so
-     * after a move the user is asked once more, a month after the new install.
+     * Whether the Board's one tip ask has been answered, either way (ADR-0007). Auto Backup carries
+     * it to the next phone with every other key (ADR-0005), so a restored install is not asked again.
      */
     val tipAsked: Flow<Boolean> = store.data.map { it[Keys.TIP_ASKED] ?: false }
+
+    /** The Board the app opens on; a stale id falls through to another Board (`BoardRepository`). */
+    val lastBoardId: Flow<String?> = store.data.map { it[Keys.LAST_BOARD_ID] }
 
     /**
      * The theme mode, read once, before any Activity exists.
@@ -138,10 +117,6 @@ class AppPreferences(
         store.edit { it[Keys.MATERIAL_YOU] = enabled }
     }
 
-    suspend fun setRemindersEnabled(enabled: Boolean) {
-        store.edit { it[Keys.REMINDERS_ENABLED] = enabled }
-    }
-
     suspend fun setOnboardingDone(done: Boolean) {
         store.edit { it[Keys.ONBOARDING_DONE] = done }
     }
@@ -150,10 +125,15 @@ class AppPreferences(
         store.edit { it[Keys.TIP_ASKED] = true }
     }
 
-    suspend fun setBackupFolderUri(uri: String?) {
-        store.edit { prefs ->
-            if (uri == null) prefs.remove(Keys.BACKUP_FOLDER_URI) else prefs[Keys.BACKUP_FOLDER_URI] = uri
-        }
+    suspend fun setLastBoardId(id: String) {
+        store.edit { it[Keys.LAST_BOARD_ID] = id }
+    }
+
+    /** Every setting as it stands, unset ones included, for [restoreSettings] to put back. */
+    suspend fun settingsSnapshot(): SettingsSnapshot = SettingsSnapshot(store.data.first())
+
+    suspend fun restoreSettings(snapshot: SettingsSnapshot) {
+        store.edit { prefs -> Keys.SETTINGS.forEach { key -> prefs.copyFrom(snapshot.stored, key) } }
     }
 
     /**
@@ -163,4 +143,17 @@ class AppPreferences(
     suspend fun restoreDefaults() {
         store.edit { prefs -> Keys.SETTINGS.forEach { prefs.remove(it) } }
     }
+}
+
+class SettingsSnapshot internal constructor(
+    internal val stored: Preferences,
+)
+
+@Suppress("UNCHECKED_CAST")
+private fun MutablePreferences.copyFrom(
+    source: Preferences,
+    key: Preferences.Key<*>,
+) {
+    val value = source[key]
+    if (value == null) remove(key) else set(key as Preferences.Key<Any>, value)
 }
