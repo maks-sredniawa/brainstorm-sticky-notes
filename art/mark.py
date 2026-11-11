@@ -26,10 +26,10 @@ from dataclasses import dataclass
 # two — this file and a hand-written background drawable — and an app built from the template found
 # them disagreeing the first time its palette moved.)
 #
-# ⚠ **A dark tone of a warm hue is brown.** The first app built from this template tried its
-# `primary` darkened for contrast as the ground and it read as mud; then a gradient, whose middle is
-# the same mud at 44dp. What survived was a flat mid-tone role (`surfaceVariant`) under a light-ish
-# ink (`primary`). Judge the ground at launcher size on a real home screen, light and dark.
+# The ground is a cool `primary` under a warm `tertiaryContainer` ink. Indigo stays indigo at dark
+# tones; a dark tone of a warm hue is brown, which is why a warm hue is never the ground (the first app
+# built from this template tried one, then a gradient whose middle was the same mud at 44dp). Judge
+# the ground at launcher size on a real home screen, light and dark.
 GROUND = (0x44, 0x50, 0xCA)  # the light scheme's `primary`
 MARK_INK = (0xFF, 0xDF, 0x98)  # the light scheme's `tertiaryContainer`
 
