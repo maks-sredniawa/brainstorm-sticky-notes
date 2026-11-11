@@ -122,8 +122,9 @@ manifest. The custom `BackupAgent` stays, reduced to checkpointing the WAL befor
 up the database. ADR-0002, 0003, 0005 and 0007 get their amendments as their modules go. ADR-0005's
 records that the agent only checkpoints the WAL, that Auto Backup carries the database and the
 preferences store, and that there is no manual export. ADR-0007's moves the tip's ask from the Items
-screen to the Board, after the 30th Note created and still once per install, and flips its "asked
-once more after a move" consequence, since the answer now travels with Auto Backup.
+screen to the Board, once 30 live Notes and 30 days are both reached, and asks once rather than once
+per install, flipping its "asked once more after a move" consequence, since the answer now travels
+with Auto Backup.
 
 Settings' *Restore to default* loses its confirmation dialog: it resets at once with an *Undo*
 snackbar (ADR-0010). Room stays, because Notes are read per Board and written one at a time
