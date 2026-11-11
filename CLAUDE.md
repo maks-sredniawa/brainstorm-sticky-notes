@@ -154,15 +154,6 @@ with a build to prove it.
   ```
   and for a brand-new `applicationId`, `adb push` the APK to `/sdcard/Download/` and tap it in the
   file manager.
-- **Xiaomi kills background work aggressively.** Scheduled notifications need battery-optimisation
-  exemption and **autostart**, and autostart is the load-bearing one: without it the ROM does not
-  start the process for a broadcast at all. It has no appop, it is a Settings toggle, and the grant
-  **lapses on its own** — re-read it before any run that depends on it. `scripts/device-gate.py`
-  reads and sets it.
-- **Two device readings look identical to a pass when they are nothing at all.** A database pulled
-  without its `-wal` sidecar is **stale** — the app's most recent writes sit in the WAL, so a deleted
-  row still reads as present. Pull both and `PRAGMA wal_checkpoint(TRUNCATE)` on the host. And
-  `cmd jobscheduler run -f -n androidx.work.systemjobscheduler <pkg> <id>` answers *"Could not find
-  job N"* on stderr and **exits 0**: `am force-stop` cancels the app's jobs and WorkManager
-  re-enqueues under a new id at the next launch, so read the id from `dumpsys jobscheduler` and
-  confirm `WM-WorkerWrapper: Starting work for …` in logcat before believing any sweep result.
+- **A database pulled without its `-wal` sidecar is stale**, and looks like a pass: the app's most
+  recent writes sit in the WAL, so a deleted row still reads as present. Pull both and
+  `PRAGMA wal_checkpoint(TRUNCATE)` on the host.

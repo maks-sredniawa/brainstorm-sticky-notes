@@ -65,3 +65,11 @@ gate does not.
   outside an activity takes its strings from `context.inAppLanguage()` (`ui/settings/AppLanguage.kt`),
   which reads the stored choice itself because a process the OS started for a worker never loaded
   AppCompat's copy. From 13 the platform applies the choice to every context and the call is a no-op.
+
+## Amendment, 2026-11-11: no strings are built outside an activity
+
+Phase 0 removed `context.inAppLanguage()` with the reminder worker, its only caller. Every string
+Brainstorm shows is built inside `MainActivity`, where AppCompat applies the chosen language on
+every API level, so nothing replaces it. A feature that builds strings from the application context
+again (a notification, a widget, a worker) brings back the consequence above and needs that call
+again.

@@ -96,7 +96,7 @@ EXPECTED = {
 # rest on, so it is asserted rather than assumed.
 FORBIDDEN = {
     "com.google.android.gms.permission.AD_ID": "Data safety says no advertising ID",
-    "android.permission.QUERY_ALL_PACKAGES": "the <queries> element names one package instead",
+    "android.permission.QUERY_ALL_PACKAGES": "the <queries> element names intents instead",
     "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS": "Play restricts it, and Brainstorm does no background work",
     # "No backend, no account" is a claim the Data safety form and the privacy policy
     # both make, and this is the only thing that checks it against the artifact: a
