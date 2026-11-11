@@ -51,14 +51,28 @@ The six Colours, in this order, with `onSurface` text on every one (each at leas
 | Colour | Light | Dark |
 | --- | --- | --- |
 | yellow | `FFE87E` | `524610` |
-| orange | `FFBE8D` | `7E4719` |
+| orange | `FFBE8D` | `8E500E` |
 | pink | `FFCDE0` | `743B54` |
 | green | `ABEFC3` | `1E5035` |
 | blue | `ADD5FF` | `20537D` |
 | grey | `F3F0F5` | `5E5E64` |
 
-They differ in lightness as well as hue, so the pairs a red-green deficiency confuses (orange and
-green, pink and grey) still differ in brightness; pink and grey are the closest.
+These twelve values are the one allowed set of colour literals outside the generated scheme, an
+exception to [ADR-0006](0006-the-app-owns-its-palette-material-you-is-opt-in.md) and `CLAUDE.md`'s
+no-literal rule. They live in one file, `ui/board/NoteColours.kt`, keyed by the stored `NoteColour`
+name, and nowhere else.
+
+Measured under a full-severity colour-vision simulation (Machado 2009), as CIE76 ΔE over all fifteen
+pairs in each theme, the closest pair is:
+
+| Theme | Protanopia | Deuteranopia |
+| --- | --- | --- |
+| light | pink / grey, 10.4 | pink / grey, 7.0 |
+| dark | pink / grey, 11.3 | pink / grey, 6.1 |
+
+Dark orange is lighter and more saturated than its neighbours so that it stays clear of dark yellow,
+the default Colour, under protanopia (12.4; 18.6 under deuteranopia). Pink and grey, the weakest pair
+for a deuteranope, also differ in brightness (1.23:1 light, 1.31:1 dark).
 
 **Notes take the dark tone in the dark theme**, even though dark yellow reads as olive. The
 alternative, paper-light Notes with a fixed dark ink in both themes, puts bright patches on a dark
