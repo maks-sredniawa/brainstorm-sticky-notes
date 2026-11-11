@@ -11,7 +11,7 @@ class BoardRepository(
     private val preferences: AppPreferences,
 ) {
     private val boards = database.boardDao()
-    private val notes = database.noteDao()
+    internal val notes = database.noteDao()
     private val opening = Mutex()
 
     /**
@@ -34,8 +34,6 @@ class BoardRepository(
     fun observeLiveNoteCount(): Flow<Int> = notes.observeLiveCount()
 
     suspend fun addNotes(added: List<Note>) = notes.insert(added)
-
-    suspend fun clearBoard(boardId: String) = notes.deleteAllOnBoard(boardId)
 
     /** ADR-0010: a row still soft-deleted at the next start missed its undo window. */
     suspend fun purgeDeleted() =
