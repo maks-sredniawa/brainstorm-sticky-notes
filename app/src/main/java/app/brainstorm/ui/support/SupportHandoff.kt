@@ -25,8 +25,7 @@ private const val SUPPORT_ADDRESS = "brainstorm-sticky-notes.support@maksforge.c
  * A literal rather than `BuildConfig.APPLICATION_ID`, because debug builds carry
  * `applicationIdSuffix = ".debug"` so they install beside a Play copy, and Play has never heard of
  * the suffixed id. Deriving it by stripping the suffix would work and would write the suffix down in
- * two places. `bootstrap.py` rewrites this line along with every other statement of the
- * applicationId outside Gradle.
+ * two places.
  */
 private const val PLAY_PACKAGE = "com.maksforge.brainstorm"
 

@@ -2,8 +2,7 @@
 """Who this app is — the one place the toolchain looks it up.
 
 Every script in `scripts/` that needs the package name, the database file or a Kotlin
-constant imports it from here rather than hard-coding it. `bootstrap.py` rewrites this
-file once when you clone the template, and after that nothing else has to be hunted for.
+constant imports it from here rather than hard-coding it, so nothing else has to be hunted for.
 
 **Namespace and applicationId are parsed out of `app/build.gradle.kts`, not stored here.**
 Gradle is the build's source of truth for both, and a second copy of a value that must
