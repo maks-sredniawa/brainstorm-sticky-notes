@@ -52,7 +52,7 @@ import project  # noqa: E402  — the path insert above has to come first
 
 # Where BackupExporter puts the database inside the zip — `DATABASE_ENTRY` in
 # data/backup/BackupManifest.kt. Derived from project.py rather than written out,
-# because bootstrap.py renames the database and a literal "app.db" here would then
+# because the database filename is per app and a literal "app.db" here would
 # refuse every real backup as "not one of this app's".
 DB_ENTRY = f"database/{project.DATABASE_FILE}"
 

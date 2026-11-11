@@ -1,9 +1,9 @@
 ---
 layout: default
-title: <App name>
+title: Brainstorm
 ---
 
-# <App name>
+# Brainstorm
 
 <!--
     The site root, published from `docs/` at maksforge.com/<repo>/. It exists for two reasons: Play's listing
@@ -15,8 +15,9 @@ title: <App name>
     is not the README (that is for someone reading the code).
 -->
 
-**<One sentence about what it does.>** <And the constraint that makes it different — "Free, ad-free,
-and entirely on your own phone: no account, no sign-up, no server.">
+**A sticky-notes board for brainstorming: type straight onto a note, press Enter for the next one,
+then drag them into groups.** Free, ad-free, and entirely on your own phone: no account, no sign-up,
+no server.
 
 ## What it does
 
