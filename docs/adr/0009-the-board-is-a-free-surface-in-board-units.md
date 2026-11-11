@@ -43,3 +43,26 @@ gestures compete with each other.
 - Gesture arbitration is the riskiest code in the app, and it lives in phase 2 with its own readings.
 - Long-press is the only way to move a Note. It is the platform's convention for picking something up,
   but it has to be discoverable: phase 2 decides how a first-time user finds it.
+
+## Amendment, 2026-11-11: the Colour values, and dark Notes in the dark theme
+
+The six Colours, in this order, with `onSurface` text on every one (each at least 4.5:1):
+
+| Colour | Light | Dark |
+| --- | --- | --- |
+| yellow | `FFE87E` | `524610` |
+| orange | `FFBE8D` | `7E4719` |
+| pink | `FFCDE0` | `743B54` |
+| green | `ABEFC3` | `1E5035` |
+| blue | `ADD5FF` | `20537D` |
+| grey | `F3F0F5` | `5E5E64` |
+
+They differ in lightness as well as hue, so the pairs a red-green deficiency confuses (orange and
+green, pink and grey) still differ in brightness; pink and grey are the closest.
+
+**Notes take the dark tone in the dark theme**, even though dark yellow reads as olive. The
+alternative, paper-light Notes with a fixed dark ink in both themes, puts bright patches on a dark
+screen and breaks the rule that Note text is `onSurface`. The owner chose the dark tones.
+
+The Board itself is `surfaceContainer`, and a Note's colour barely differs from it (light yellow is
+1.05:1), so every Note carries a shadow and an `outlineVariant` hairline to stand off the Board.

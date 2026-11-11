@@ -1,13 +1,11 @@
-"""The placeholder mark: the single definition of this app's identity.
-
-**Replace this file.** It draws a rounded triangle with a hole punched through it — deliberately
-generic, deliberately obviously a placeholder. Both generators import it (`make-launcher-icon.py`
+"""Brainstorm's mark, the single definition of this app's identity: a tilted Note with a lightning bolt
+punched through it. Both generators import it (`make-launcher-icon.py`
 emits it as `VectorDrawable` path data, `make-feature-graphic.py` rasterises it with PIL), so
 whatever you put here cannot drift into being two different marks.
 
-The way to replace it: draw or generate a concept image, run `python3 art/trace-mark.py <image>`,
-and paste the curves it prints over MARK and HOLE below. Nothing else in the pipeline changes.
-**Commit the concept image beside this file** and record where it came from in `art/README.md`.
+The curves were drawn as polygons with rounded corners, not traced from an image, so there is no
+concept image. To redraw it, `python3 art/trace-mark.py <image>` prints curves to paste over MARK
+and HOLE below; nothing else in the pipeline changes.
 
 **Use art you have the right to ship.** An icon traced from an emoji font, a stock icon or someone
 else's mark is a licence obligation at best and a rejected Play upload at worst. Art you generated
@@ -32,8 +30,8 @@ from dataclasses import dataclass
 # `primary` darkened for contrast as the ground and it read as mud; then a gradient, whose middle is
 # the same mud at 44dp. What survived was a flat mid-tone role (`surfaceVariant`) under a light-ish
 # ink (`primary`). Judge the ground at launcher size on a real home screen, light and dark.
-GROUND = (0x2B, 0x4C, 0x7E)  # the icon's flat field — `primary`, darkened for contrast at icon sizes
-MARK_INK = (0xFF, 0xFB, 0xFF)  # the mark on that field — the light scheme's `surface`
+GROUND = (0x44, 0x50, 0xCA)  # the light scheme's `primary`
+MARK_INK = (0xFF, 0xDF, 0x98)  # the light scheme's `tertiaryContainer`
 
 
 @dataclass(frozen=True)
@@ -51,20 +49,39 @@ class Subpath:
     hole: bool = False
 
 
-# A rounded triangle pointing right. One outer contour.
+# A Note tilted 7° with its bottom-right corner peeled off.
 MARK = (
-    "M-27.48,-73.6"
-        "C-39.92,-80.78 -50,-74.96 -50,-60.6C-50,-20.2 -50,20.2 -50,60.6"
-        "C-50,74.96 -39.92,80.78 -27.48,73.6C7.51,53.4 42.49,33.2 77.48,13"
-        "C89.92,5.82 89.92,-5.82 77.48,-13C42.49,-33.2 7.51,-53.4 -27.48,-73.6"
+    "M-46.79,-44.63"
+        "C-19.66,-47.96 7.47,-51.29 34.60,-54.62"
+        "C39.53,-55.23 44.02,-51.72 44.63,-46.79"
+        "C46.66,-30.25 48.69,-13.70 50.72,2.84"
+        "C51.33,7.77 49.34,14.95 46.28,18.86"
+        "C40.69,26.02 35.09,33.18 29.50,40.34"
+        "C26.44,44.26 19.96,47.92 15.03,48.53"
+        "C-1.52,50.56 -18.06,52.59 -34.60,54.62"
+        "C-39.53,55.23 -44.02,51.72 -44.63,46.79"
+        "C-47.96,19.66 -51.29,-7.47 -54.62,-34.60"
+        "C-55.23,-39.53 -51.72,-44.02 -46.79,-44.63"
         "Z"
 )
 
-# The hole punched through it.
+# A lightning bolt punched through it: the storm in Brainstorm.
 HOLE = (
-    "M20,0"
-        "C20,14.36 8.36,26 -6,26C-20.36,26 -32,14.36 -32,0"
-        "C-32,-14.36 -20.36,-26 -6,-26C8.36,-26 20,-14.36 20,0"
+    "M-5.24,-42.68"
+        "C1.38,-43.49 7.99,-44.30 14.61,-45.12"
+        "C16.26,-45.32 17.22,-44.19 16.76,-42.60"
+        "C14.02,-33.03 11.28,-23.47 8.54,-13.91"
+        "C8.08,-12.31 9.05,-11.19 10.69,-11.39"
+        "C14.33,-11.83 17.97,-12.28 21.61,-12.73"
+        "C23.25,-12.93 23.93,-11.92 23.12,-10.48"
+        "C12.81,7.97 2.50,26.42 -7.82,44.87"
+        "C-8.63,46.31 -9.19,46.15 -9.07,44.49"
+        "C-8.23,32.60 -7.39,20.70 -6.55,8.81"
+        "C-6.43,7.16 -7.67,5.98 -9.32,6.18"
+        "C-13.29,6.67 -17.26,7.16 -21.23,7.64"
+        "C-22.87,7.85 -23.80,6.73 -23.30,5.15"
+        "C-18.57,-9.72 -13.85,-24.59 -9.13,-39.45"
+        "C-8.62,-41.03 -6.88,-42.48 -5.24,-42.68"
         "Z"
 )
 

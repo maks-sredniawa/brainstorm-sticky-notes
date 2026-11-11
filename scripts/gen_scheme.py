@@ -17,10 +17,10 @@ is the one with the widest reach.
 import sys
 from hct import TonalPalette, argb_from_hex, hex_from_argb, xyz_from_argb
 
-SEED_PRIMARY = "4C6FA5"    # Slate blue
-SEED_SECONDARY = "6B7A8F"  # Muted steel
-SEED_TERTIARY = "9A6BA5"   # Heather
-SEED_NEUTRAL = "DCDFE4"    # Cool grey
+SEED_PRIMARY = "4F5BD5"    # Indigo, the complement of the default yellow Note
+SEED_SECONDARY = "6A6F95"  # Dusk
+SEED_TERTIARY = "D9A400"   # Amber, tying the chrome to the Notes
+SEED_NEUTRAL = "DEDFE8"    # Mist
 
 PACKAGE = "app.brainstorm"  # the Kotlin package root
 
