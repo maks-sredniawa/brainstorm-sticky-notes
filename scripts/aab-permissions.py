@@ -16,9 +16,9 @@ that merges a new one **fails** rather than passing quietly. When it does fail, 
 fix is to decide what the new permission means for the Play Console, write that into
 `docs/play-app-content.md`, and only then add it below.
 
-⚠ **EXPECTED describes the template as shipped, and it is yours to rewrite.** The
-first app built from this template failed its first release upload here, because the
-table still listed the first app's permissions. Every row below names the file that
+EXPECTED describes Brainstorm's own artifact. The first app built from this template
+failed its first release upload here, because the table still listed the template's
+permissions. Every row below names the file that
 declares or merges it: delete a feature, delete its row in the same commit, and the
 gate stays a reading of *this* app rather than of the one it was copied from.
 
@@ -75,33 +75,16 @@ PRIM_INT_DEC = 6
 PRIM_INT_HEX = 7
 
 # Every <uses-permission> the release artifact is allowed to carry. Each is
-# accounted for in docs/play-app-content.md — keep the two in step. Read off the
-# template's own bundle, so the list is true on the day you clone it; it stops
-# being true the day you remove a module docs/optional-modules.md lists, and that
-# is the day to edit it.
+# accounted for in docs/play-app-content.md — keep the two in step. Read off
+# Brainstorm's bundle after phase 0 stripped photos, reminders and the backup
+# screens (docs/phase-0.md).
 EXPECTED = {
-    # Declared in AndroidManifest.xml. Runtime on API 33+, asked for from a screen
-    # that explains it first (work/NotificationPermission.kt, ADR-0003).
-    "android.permission.POST_NOTIFICATIONS": "ours — reminder notifications, ADR-0003",
-    # Declared. Install-time and invisible; BootReceiver re-arms the sweep after a restart.
-    "android.permission.RECEIVE_BOOT_COMPLETED": "ours — work/BootReceiver.kt, ADR-0003",
-    # Declared, and deliberately not USE_EXACT_ALARM (the manifest comment says why).
-    # Delete the manifest line and this row together if nothing needs a precise moment.
-    "android.permission.SCHEDULE_EXACT_ALARM": "ours — work/ExactAlarms.kt, ADR-0003",
-    # The three WorkManager merges, none of them in our source. They leave with
-    # WorkManager — and an artifact that carries one again without it has a new
-    # dependency that wants a wake lock or network state, which is a Data safety
-    # question before it is a build one.
-    "android.permission.WAKE_LOCK": "WorkManager",
-    # The Play Billing Library's datatransport (the tip) merges it too, so it leaves
-    # only once both are gone.
-    "android.permission.ACCESS_NETWORK_STATE": (
-        "WorkManager and Play Billing's datatransport — read connectivity state, open nothing"
-    ),
-    "android.permission.FOREGROUND_SERVICE": "WorkManager — its SystemForegroundService, never started here",
+    # Merged by the Play Billing Library's datatransport (the tip, ADR-0007). It reads
+    # connectivity state and opens nothing; the INTERNET it also merges is removed in
+    # the manifest.
+    "android.permission.ACCESS_NETWORK_STATE": "Play Billing's datatransport — read connectivity state, open nothing",
     # The tip (ADR-0007), merged from the Play Billing Library. It lets the app talk to
-    # the Play Store app's billing service; no dialog, and no data of the user's. Its
-    # datatransport dependency also merges INTERNET, which the manifest removes.
+    # the Play Store app's billing service; no dialog, and no data of the user's.
     "com.android.vending.BILLING": "the Play Billing Library — the tip, ADR-0007",
     # AndroidX defines and uses this itself, signature-level. The prefix is the
     # applicationId, which differs between the debug and release builds, so it is
@@ -114,18 +97,19 @@ EXPECTED = {
 FORBIDDEN = {
     "com.google.android.gms.permission.AD_ID": "Data safety says no advertising ID",
     "android.permission.QUERY_ALL_PACKAGES": "the <queries> element names one package instead",
-    "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS": "Play restricts it; work/BatteryExemption.kt deep-links instead",
+    "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS": "Play restricts it, and Brainstorm does no background work",
     # "No backend, no account" is a claim the Data safety form and the privacy policy
     # both make, and this is the only thing that checks it against the artifact: a
     # dependency that merges INTERNET makes the claim false without touching a line of
     # our source. An app that genuinely needs the network moves it to EXPECTED — and
     # rewrites both of those documents in the same commit.
     "android.permission.INTERNET": "no network: a merged one makes the privacy policy and Data safety wrong",
-    # The TakePicture intent needs no permission. Declaring CAMERA would make the
-    # intent *require* it to be granted, and changes the listing.
-    "android.permission.CAMERA": "the camera intent needs none; declaring it changes the listing",
+    # Brainstorm takes no pictures. A dependency that merges CAMERA changes the listing.
+    "android.permission.CAMERA": "no camera; a merged one changes the listing",
     # Play permits USE_EXACT_ALARM only for alarm clocks and calendars.
-    "android.permission.USE_EXACT_ALARM": "Play policy: alarm-clock and calendar apps only; SCHEDULE_EXACT_ALARM instead",
+    "android.permission.USE_EXACT_ALARM": "Play policy: alarm-clock and calendar apps only",
+    # Brainstorm posts nothing and schedules nothing (PLAN.md rule 4: it asks for nothing).
+    "android.permission.POST_NOTIFICATIONS": "no notifications; it would be an ask PLAN.md rule 4 does not list",
 }
 
 # Every <uses-feature> the artifact is allowed to carry, with the required= value

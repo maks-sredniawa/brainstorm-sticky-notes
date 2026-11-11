@@ -11,6 +11,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -46,24 +47,39 @@ class AppPreferencesTest {
     }
 
     @Test
-    fun `restoring resets every setting and keeps state and grants`() =
+    fun `restoring resets every setting and keeps state`() =
         runBlocking {
             with(preferences) {
                 setThemeMode(ThemeMode.DARK)
                 setMaterialYou(true)
-                setRemindersEnabled(true)
                 setOnboardingDone(true)
-                setBackupFolderUri("content://tree")
+                setLastBoardId("board")
                 markTipAsked()
 
                 restoreDefaults()
 
                 assertEquals(ThemeMode.SYSTEM, themeMode.first())
                 assertFalse(materialYou.first())
-                assertFalse(remindersEnabled.first())
                 assertTrue(onboardingDone.first())
-                assertEquals("content://tree", backupFolderUri.first())
+                assertEquals("board", lastBoardId.first())
                 assertTrue(tipAsked.first())
+            }
+        }
+
+    @Test
+    fun `undoing a restore puts back what was set and leaves unset what was not`() =
+        runBlocking {
+            with(preferences) {
+                setThemeMode(ThemeMode.DARK)
+                val before = settingsSnapshot()
+
+                restoreDefaults()
+                setMaterialYou(true)
+                restoreSettings(before)
+
+                assertEquals(ThemeMode.DARK, themeMode.first())
+                assertFalse(materialYou.first())
+                assertNull(settingsSnapshot().stored[AppPreferences.Keys.MATERIAL_YOU])
             }
         }
 }

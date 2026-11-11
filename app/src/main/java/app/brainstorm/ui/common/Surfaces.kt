@@ -51,10 +51,12 @@ fun DetailScaffold(
     onBack: (() -> Unit)?,
     modifier: Modifier = Modifier,
     actions: @Composable () -> Unit = {},
+    snackbarHost: @Composable () -> Unit = {},
     content: @Composable (Modifier) -> Unit,
 ) {
     Scaffold(
         modifier = modifier,
+        snackbarHost = snackbarHost,
         topBar = {
             TopAppBar(
                 title = { Text(title) },
@@ -113,7 +115,7 @@ fun EmptyState(
  * these denials fail silently, the app knows and the user does not.
  *
  * It is deliberately *not* the idiom for a grant the app **cannot** read back, such as a vendor's
- * autostart toggle (`work/Autostart.kt`). Those get a permanent row that makes no claim: a banner
+ * autostart toggle. Those get a permanent row that makes no claim: a banner
  * that could never clear would be the app asserting a state it has no way to observe.
  *
  * The body says what is lost, not what is switched off — "reminders will not arrive" rather than

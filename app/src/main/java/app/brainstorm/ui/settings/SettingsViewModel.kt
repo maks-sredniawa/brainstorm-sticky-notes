@@ -8,8 +8,10 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.brainstorm.MainApplication
 import app.brainstorm.data.AppPreferences
+import app.brainstorm.data.SettingsSnapshot
 import app.brainstorm.data.ThemeMode
 import app.brainstorm.theme.applyThemeMode
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -19,29 +21,28 @@ import kotlinx.coroutines.launch
 data class SettingsUiState(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val materialYou: Boolean = false,
-    val remindersEnabled: Boolean = false,
+    val restoreUndoable: Boolean = false,
+)
+
+/** What *Restore to default* replaced, held until its snackbar is answered (ADR-0010). */
+private class ReplacedSettings(
+    val settings: SettingsSnapshot,
+    val language: AppLanguage?,
 )
 
 class SettingsViewModel(
     private val preferences: AppPreferences,
 ) : ViewModel() {
+    // In the ViewModel rather than the composition: restoring the language recreates the Activity,
+    // and the ViewModel is what survives that.
+    private val replaced = MutableStateFlow<ReplacedSettings?>(null)
+
     val state: StateFlow<SettingsUiState> =
-        combine(
-            preferences.themeMode,
-            preferences.materialYou,
-            preferences.remindersEnabled,
-        ) { theme, materialYou, reminders ->
-            SettingsUiState(theme, materialYou, reminders)
+        combine(preferences.themeMode, preferences.materialYou, replaced) { theme, materialYou, undo ->
+            SettingsUiState(theme, materialYou, restoreUndoable = undo != null)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState())
 
-    /**
-     * **Both halves, and in this order.**
-     *
-     * [applyThemeMode] moves the *window* — the background painted before Compose composes, and the
-     * system-bar scrim — which Compose cannot reach. Writing the preference alone repaints the app
-     * and leaves the window following the phone. Applying it alone repaints the window and forgets
-     * the choice on the next cold start. See `theme/NightMode.kt`.
-     */
+    /** Preference and window both: see `theme/NightMode.kt`. */
     fun setThemeMode(mode: ThemeMode) {
         applyThemeMode(mode)
         viewModelScope.launch { preferences.setThemeMode(mode) }
@@ -51,21 +52,32 @@ class SettingsViewModel(
         viewModelScope.launch { preferences.setMaterialYou(enabled) }
     }
 
-    fun setRemindersEnabled(enabled: Boolean) {
-        viewModelScope.launch { preferences.setRemindersEnabled(enabled) }
-    }
-
     /**
-     * Every setting back to how the app came, then the two halves the store does not hold: the
-     * theme's window half, as in [setThemeMode], and the language, which the platform keeps
-     * ([setAppLanguage]). Language last, because it recreates the Activity.
+     * The old values are read before anything is reset, because the store's reset removes keys
+     * without reading them and the language reset recreates the Activity. Language last for that
+     * reason.
      */
     fun restoreDefaults() {
         viewModelScope.launch {
+            replaced.value = ReplacedSettings(preferences.settingsSnapshot(), currentAppLanguage())
             preferences.restoreDefaults()
             applyThemeMode(preferences.themeModeNow())
             setAppLanguage(null)
         }
+    }
+
+    fun undoRestoreDefaults() {
+        val previous = replaced.value ?: return
+        replaced.value = null
+        viewModelScope.launch {
+            preferences.restoreSettings(previous.settings)
+            applyThemeMode(preferences.themeModeNow())
+            setAppLanguage(previous.language)
+        }
+    }
+
+    fun keepRestoredDefaults() {
+        replaced.value = null
     }
 
     companion object {
@@ -73,8 +85,7 @@ class SettingsViewModel(
             viewModelFactory {
                 initializer {
                     val app = this[APPLICATION_KEY] as MainApplication
-                    // Preferences, not the container: Settings is reachable while the schema gate
-                    // is open, and forcing the container here would be forcing Room.
+                    // Preferences, not the container: forcing the container would open Room.
                     SettingsViewModel(app.preferences)
                 }
             }

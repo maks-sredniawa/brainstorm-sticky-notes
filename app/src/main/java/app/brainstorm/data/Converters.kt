@@ -29,8 +29,11 @@ class Converters {
     fun epochMillisToInstant(value: Long?): Instant? = value?.let(Instant::ofEpochMilli)
 
     @TypeConverter
-    fun themeModeToName(value: ThemeMode?): String? = value?.name
+    fun noteColourToName(value: NoteColour?): String? = value?.name
 
     @TypeConverter
-    fun nameToThemeMode(value: String?): ThemeMode? = value?.let { enumValueOf<ThemeMode>(it) }
+    fun nameToNoteColour(value: String?): NoteColour? = value?.let { enumValueOf<NoteColour>(it) }
 }
+
+/** Now, at the precision the database keeps, so a row reads back equal to the one written. */
+fun storedNow(): Instant = Instant.ofEpochMilli(System.currentTimeMillis())
