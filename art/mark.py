@@ -3,9 +3,10 @@ punched through it. Both generators import it (`make-launcher-icon.py`
 emits it as `VectorDrawable` path data, `make-feature-graphic.py` rasterises it with PIL), so
 whatever you put here cannot drift into being two different marks.
 
-The curves were drawn as polygons with rounded corners, not traced from an image, so there is no
-concept image. To redraw it, `python3 art/trace-mark.py <image>` prints curves to paste over MARK
-and HOLE below; nothing else in the pipeline changes.
+The curves were drawn as polygons with rounded corners by `art/draw-mark.py`, not traced from an
+image, so there is no concept image. To redraw it, edit the polygons there and paste what it prints
+over MARK and HOLE below (`art/trace-mark.py <image>` does the same from an image); nothing else in
+the pipeline changes.
 
 **Use art you have the right to ship.** An icon traced from an emoji font, a stock icon or someone
 else's mark is a licence obligation at best and a rejected Play upload at worst. Art you generated

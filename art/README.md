@@ -6,7 +6,7 @@ the `VectorDrawable`s.
 
 | Asset | Source | State |
 | --- | --- | --- |
-| `mark.py`'s MARK and HOLE curves | drawn as rounded polygons (no concept image) | the bolt Note |
+| `mark.py`'s MARK and HOLE curves | `draw-mark.py` (rounded polygons, no concept image) | the bolt Note |
 | `drawable/ic_launcher_{background,foreground,monochrome}.xml`, `drawable/ic_notification.xml`, `mipmap-*`, `play-icon-512.png` | `mark.py` → `make-launcher-icon.py` | generated |
 | `play-feature-graphic.png`, `play-feature-graphic-<tag>.png` (1024×500, one per translated listing; `COPY`) | `mark.py` + `theme/Color.kt` (+ `feature-background.png` if present) → `make-feature-graphic.py` | generated |
 | `play-screenshots/<n>_<scene>-<tag>.png` | `scripts/screenshots.py --build release --numbered` → `pad-screenshot.py` | — |
@@ -54,6 +54,10 @@ with Noto Sans on that basis and ships no glyph outlines.
 
 ## Replacing the mark
 
+The bolt Note is drawn, not traced: edit the polygons in `draw-mark.py`, run
+`python3 art/draw-mark.py --preview /tmp/mark.png`, paste MARK and HOLE into `mark.py`, and go to
+step 2. A traced mark starts from an image instead:
+
 ```bash
 # 1. Draw or generate a concept image, and put it beside this file.
 python3 art/trace-mark.py concept.png   # prints cubic path data
@@ -92,5 +96,5 @@ it came from in the provenance table below, like the concept image.
 
 | File | Where it came from | Licence / terms |
 | --- | --- | --- |
-| `concept.png` | *(your drawing, or an image model and whose prompt)* | |
+| `mark.py`'s MARK and HOLE | drawn as rounded polygons by `art/draw-mark.py`, for this repo, from Fable's "bolt note" concept chosen by the owner on 2026-11-11 | original, no third-party terms |
 | `feature-background.png` | *(if used)* | |
