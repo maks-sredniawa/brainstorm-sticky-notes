@@ -6,8 +6,7 @@ the `VectorDrawable`s.
 
 | Asset | Source | State |
 | --- | --- | --- |
-| `mark.py`'s MARK and HOLE curves | your concept image → `trace-mark.py` | **placeholder — replace** |
-| `concept.png` | the image the mark was traced from — **commit it**, with its provenance below | — |
+| `mark.py`'s MARK and HOLE curves | drawn as rounded polygons (no concept image) | the bolt Note |
 | `drawable/ic_launcher_{background,foreground,monochrome}.xml`, `drawable/ic_notification.xml`, `mipmap-*`, `play-icon-512.png` | `mark.py` → `make-launcher-icon.py` | generated |
 | `play-feature-graphic.png`, `play-feature-graphic-<tag>.png` (1024×500, one per translated listing; `COPY`) | `mark.py` + `theme/Color.kt` (+ `feature-background.png` if present) → `make-feature-graphic.py` | generated |
 | `play-screenshots/<n>_<scene>-<tag>.png` | `scripts/screenshots.py --build release --numbered` → `pad-screenshot.py` | — |
@@ -18,7 +17,8 @@ the `VectorDrawable`s.
 out of it. Both generators import it, so the launcher icon, the notification icon and the feature
 graphic cannot drift into being different marks.
 
-What ships today is a rounded triangle: deliberately generic, deliberately obviously a placeholder.
+What ships is the bolt Note: a Note tilted 7° with its bottom-right corner peeled off and a lightning
+bolt punched through it, amber `tertiaryContainer` on an indigo `primary` ground.
 
 - **Recolouring is two values in `mark.py` and a re-run**: `GROUND` (the icon's field) and
   `MARK_INK` (the mark on it). `make-launcher-icon.py` writes every drawable from them, the

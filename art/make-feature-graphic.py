@@ -43,7 +43,7 @@ ART = Path(__file__).parent
 # Edit them; everything else is layout. Translate from the English, per docs/translator-brief.md.
 APP_NAME = "Brainstorm"
 COPY = {
-    None: ("One line about your app", "Private  ·  Offline  ·  No ads  ·  Free"),
+    None: ("Brainstorm without pop-ups", "Private  ·  Offline  ·  No ads  ·  Free"),
 }
 BACKGROUND = ART / "feature-background.png"
 W, H = 1024, 500
