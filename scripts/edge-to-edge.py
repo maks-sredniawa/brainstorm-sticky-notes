@@ -469,7 +469,7 @@ def set_demo_status_bar(on: bool) -> None:
     settle(0.5)
 
 
-# The app language every wipe has to put back, since `pm clear` drops it. None is the device default.
+# The app language every wipe and relaunch puts back. None is the device default.
 _LOCALE: "str | None" = None
 
 
@@ -480,9 +480,10 @@ def set_locale(locale: str | None) -> None:
     in-app Settings picker: the same mechanism the picker drives, reachable without eight taps.
 
     **It does not survive `pm clear`**, so the chosen locale is remembered here and re-applied by
-    [wipe] — the one place this driver clears the app. Doing it there rather than at the top of each
-    suite is what keeps the `empty` suite honest: its scenes wipe as their *first step*, so a locale
-    applied only once per cell would shoot the setup wizard in English inside a Polish run.
+    [wipe], the one place this driver clears the app, and by [relaunch], since a scene can clear it.
+    Doing it there rather than at the top of each suite is what keeps the `empty` suite honest: its
+    scenes wipe as their *first step*, so a locale applied only once per cell would shoot the setup
+    wizard in English inside a Polish run.
     """
     if locale is not None:
         require_bcp47(locale)
@@ -495,8 +496,12 @@ def set_locale(locale: str | None) -> None:
     if locale is None:
         shell(f"cmd locale set-app-locales {PACKAGE} --locales")
     else:
-        shell(f"cmd locale set-app-locales {PACKAGE} --locales {locale}")
+        apply_locale()
     settle(1.5)
+
+
+def apply_locale() -> None:
+    shell(f"cmd locale set-app-locales {PACKAGE} --locales {_LOCALE}")
 
 
 @dataclass(frozen=True)
@@ -612,12 +617,6 @@ class Node:
     cls: str
     package: str
     clickable: bool
-    # Compose publishes `Modifier.selectable`'s state as the accessibility node's `isSelected`, and
-    # the navigation bar is the only place this app uses it — so exactly one node in a top-level
-    # dump carries it, and it is the current tab. Verified in a dump rather than assumed: the item
-    # itself carries no text (the label is a child `TextView`), which is why [showing_home] compares
-    # rectangles instead of reading it off the labelled node.
-    selected: bool = False
 
     @property
     def label(self) -> str:
@@ -664,7 +663,6 @@ def dump_ui() -> list[Node]:
                 cls=attrs.get("class", ""),
                 package=attrs.get("package", ""),
                 clickable=attrs.get("clickable") == "true",
-                selected=attrs.get("selected") == "true",
             )
         )
     return nodes
@@ -700,13 +698,8 @@ def find(
     description; the FAB has a description and no text. Structure, not copy.
 
     `exact` goes further and demands the node's **text be the needle entire** — no descriptions, no
-    substrings. It exists for the five tab labels, where "contains" is not a strong enough claim: a
-    tab label can sit *inside* another string on the same screen, and then the smallest-node rule
-    picks the wrong one. A tab label is routinely a *substring* of the FAB description on the same
-    screen once both are translated — Czech `Pozorování` inside `Zapsat pozorování`, say — and the
-    FAB is usually the smaller node, so the driver taps the FAB and photographs the sheet it opened
-    instead of the tab it was asked for. English is often clean here only by accident of grammar,
-    which is why this is a bug you meet on the first non-English run. See [TAB_NEEDLES].
+    substrings — for a label that can sit *inside* another string on the same screen once
+    translated, where the smallest-node rule would pick the wrong one. [showing_home] uses it.
 
     **Every needle is translated here**, which is the one place it can be: `tap`, `return_to_home`
     and `showing_home` all arrive through this function, so a locale run needs no second table and
@@ -772,6 +765,11 @@ def relaunch() -> None:
     root with the tab bar up, so on that phone the flags do clear the restored Nav3 stack. That makes the step after this one a verification rather than a
     repair — which is worth one dump per scene, because the alternative is trusting an argument.
     """
+    # A scene can clear the pinned language (*Restore default settings* does), so it is put back
+    # while the app is stopped, where re-applying it restarts nothing.
+    if _LOCALE is not None:
+        shell(f"am force-stop {PACKAGE}")
+        apply_locale()
     shell(f"am start -S -n {ACTIVITY} -f 0x10008000")
     wait_for_app()
     repin_rotation()  # `-S` is a force-stop, and a force-stop costs the rotation — see [repin_rotation]
@@ -782,9 +780,6 @@ def relaunch() -> None:
 # on screen?" is the whole question "are we home?". Named here so a locale run translates it.
 HOME_NEEDLE = "My board"
 
-# Kept for [tap]'s exact-match-and-verify path; Brainstorm has no tabs, so nothing is on it.
-TAB_NEEDLES: tuple[str, ...] = ()
-
 # How many times [return_to_home] may press back before it gives up. Covers the deepest route
 # (Board → Settings → Licences → one licence) with room for an IME and a snackbar.
 BACK_BOUND = 6
@@ -792,15 +787,6 @@ BACK_BOUND = 6
 
 def showing_home(nodes: list[Node]) -> bool:
     return find(nodes, HOME_NEEDLE, exact=True) is not None
-
-
-def showing_tab(nodes: list[Node], needle: str) -> bool:
-    """Is the tab called `needle` the selected one? Unused while [TAB_NEEDLES] is empty."""
-    label = find(nodes, needle, exact=True)
-    if label is None:
-        return False
-    selected = next((node for node in nodes if node.package == PACKAGE and node.selected), None)
-    return selected is not None and selected.bounds.intersects(label.bounds)
 
 
 def return_to_home() -> None:
@@ -843,15 +829,12 @@ def tap(needle: str, *, optional: bool = False, text_only: bool = False) -> None
     # changing after one swipe and gives up sooner than the old budget did. [MIN_TAP_TRIES] is the
     # floor underneath it, because a screen still composing dumps as an empty `ComposeView` and two
     # identical empty dumps must not be read as "nowhere left to go".
-    # A tab is matched exactly and then checked, rather than matched loosely and hoped for. Both
-    # halves are [TAB_NEEDLES]'s reason for existing.
-    is_tab = needle in TAB_NEEDLES
     attempts = 1 if optional else TAP_SCROLL_CAP
     node = None
     previous = ""
     for attempt in range(attempts):
         nodes = dump_ui()
-        node = find(nodes, needle, text_only=text_only, exact=is_tab)
+        node = find(nodes, needle, text_only=text_only)
         if node is not None:
             break
         if optional:
@@ -883,24 +866,8 @@ def tap(needle: str, *, optional: bool = False, text_only: bool = False) -> None
     for _ in range(3):
         shell(f"input touchscreen tap {x} {y}")
         settle(1.2)
-        after = dump_ui()
-        moved = screen_signature(after) != before
-        if not is_tab:
-            if moved:
-                return
-            continue
-        # **"The screen moved" is not "the app is on that tab".** It was once the whole test, and a
-        # sheet opening over Home satisfies it perfectly. Ask the navigation bar instead.
-        if showing_tab(after, needle):
+        if screen_signature(dump_ui()) != before:
             return
-        if moved:
-            visible = ", ".join(sorted({n.label for n in after if n.package == PACKAGE and n.label})[:25])
-            raise StepFailed(
-                f"tapped {needle!r}, the screen moved, and that tab is not the selected one — "
-                f"the needle named something else; on screen: {visible}",
-            )
-    if is_tab:
-        raise StepFailed(f"tapped {needle!r} three times and never landed on that tab")
     # Fell through: three taps and nothing moved. That is a finding about the scene, not about the
     # phone — a control that does nothing — so it is left to the caller's next step to fail on.
 
@@ -1135,7 +1102,7 @@ def wipe() -> None:
     # Before the launch, not after: `pm clear` drops the per-app locale, and re-applying it to a
     # package that is not running costs nothing, where doing it afterwards restarts the activity.
     if _LOCALE is not None:
-        shell(f"cmd locale set-app-locales {PACKAGE} --locales {_LOCALE}")
+        apply_locale()
     shell(f"am start -n {ACTIVITY}")
     wait_for_app()
     # Re-pin the rotation the wipe just cost us. Only the rotation: the navigation mode is a global
@@ -1385,8 +1352,8 @@ SCENES = [
     Scene(
         "settings-restored",
         "detail",
-        # The Undo snackbar sits on the bottom edge, where the navigation bar is. Restoring a
-        # seeded install changes nothing the next scene relies on: it already runs at the defaults.
+        # The Undo snackbar sits on the bottom edge, where the navigation bar is. The restore also
+        # clears a --locale pin, which [relaunch] puts back before the next scene.
         [("tap", "Settings"), ("tap", "Restore default settings"), ("wait", "1.5")],
     ),
     Scene("support", "detail", [("tap", "Settings"), ("tap", "Help and feedback")]),
