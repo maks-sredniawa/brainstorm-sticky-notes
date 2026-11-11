@@ -8,6 +8,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -52,6 +54,20 @@ class BoardRepositoryTest {
             assertEquals(first.id, second.id)
             assertEquals(first.id, preferences.lastBoardId.first())
             assertEquals(first, repository.observeBoard(first.id).first())
+        }
+
+    @Test
+    fun callersRacingAtTheFirstStartGetOneBoard() =
+        runBlocking {
+            val opened = List(8) { async(Dispatchers.IO) { repository.boardToOpen() } }.awaitAll()
+
+            assertEquals(1, opened.map { it.id }.toSet().size)
+            val boards =
+                database.query("SELECT COUNT(*) FROM boards", null).use {
+                    it.moveToFirst()
+                    it.getInt(0)
+                }
+            assertEquals(1, boards)
         }
 
     @Test

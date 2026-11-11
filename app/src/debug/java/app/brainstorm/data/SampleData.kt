@@ -38,4 +38,6 @@ object SampleData {
     suspend fun wipe(repository: BoardRepository) {
         repository.clearBoard(repository.boardToOpen().id)
     }
+
+    private suspend fun BoardRepository.clearBoard(boardId: String) = notes.deleteAllOnBoard(boardId)
 }
