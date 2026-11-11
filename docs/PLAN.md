@@ -14,17 +14,18 @@ per phase, no task lists. The detail is written when the phase opens, not now. T
 was extracted from and the first app built from it settled on exactly this split independently.
 [`phase-template.md`](phase-template.md) is the shape a phase file settled into; copy it on the day.
 
-<!--
-    A skeleton. Replace the phases with yours; keep the four rules at the bottom unless you have a
-    reason, because each of them was paid for by an app built from this template.
--->
-
 ## Status
 
-- [ ] **Phase 0** — Skeleton: the placeholder domain gone, the palette and the mark chosen
+- [ ] **Phase 0** — Skeleton: the template's Items, photos, reminders and backup export stripped,
+  platform Auto Backup in their place; Room kept with the Board and Note tables and one default
+  Board; Brainstorm's palette and mark
 - [ ] **Phase P** — The pipeline: repository setup, upload key, Play entry, secrets, a green internal upload
-- [ ] **Phase 1** — *(the smallest version of the app's one mechanism, working on the phone)*
-- [ ] **Phase 2** — *(safe to hand to a stranger)* ← **the door: closed testing opens here**
+- [ ] **Phase 1** — The Chain on one Board (ADR-0008): tap or `+` to place a Note, type on it,
+  Enter commits and opens the next, the Board pans above the keyboard, every keystroke saved, tap a
+  Note to edit, clear it to delete with undo (ADR-0010)
+- [ ] **Phase 2** — Arranging (ADR-0009): pan, pinch zoom, long-press to drag, Colours
+- [ ] **Phase 3** — Several Boards: the Board list, a new Board opens straight onto its canvas,
+  names edited in place, delete with undo ← **the door: closed testing opens after this phase**
 - [ ] **Phase N** — Ship shape: listing, screenshots, the App content answers
 
 ---
@@ -83,8 +84,13 @@ to settings screens whose result cannot be read back reliably — `appops` has b
 **Every ask waits for the moment the feature needing it is switched on. The phase that introduces an
 ask owns its hand-off, its re-read, and what the user sees when the answer is no.**
 
-Write the table for your app — the ask, the moment it is made, the phase that owns it — and put it
-here, so a later phase cannot quietly move an ask forward to "get it out of the way".
+**Brainstorm asks for nothing.** It needs no runtime permission, no settings hand-off and no
+battery exemption: it stores Notes on the device and does no background work. A phase that wants
+to add an ask adds a row here first, with the moment it is made and what the user sees on a no.
+
+| Ask | Made when | Phase |
+| --- | --- | --- |
+| *(none)* | | |
 
 **The third clause is the one that gets left out, and it is the one that generates support mail.**
 These denials nearly all fail *silently*: a denied notification permission leaves a foreground
@@ -108,12 +114,43 @@ introduces the behaviour owns saying so.
 
 ## Phase 0 — Skeleton
 
-*(one paragraph)*
+The template's placeholder domain goes, with every module Brainstorm does not use: photos and the
+media pipeline, reminders and WorkManager, the backup export/restore screens and the custom
+`BackupAgent`, with platform Auto Backup in their place. ADR-0001, 0002, 0003 and 0005 get their
+amendments as their modules go. Room stays, because Notes are read per Board and written one at a
+time (ADR-0009): schema 1 holds `Board` and `Note` from the start, so phase 3 adds screens rather
+than a migration. The app opens on a single default Board. The palette and the mark are chosen here,
+as a design question put to the owner with options.
 
 ## Phase P — The pipeline
 
-*(one paragraph — `DOD.md`'s "Before the first upload" is most of it)*
+`DOD.md`'s *Before the first upload*: the release-please token, the upload key and its off-machine
+backup, the Play entry for `com.maksforge.brainstorm`, the service account, and one green internal
+upload.
+
+## Phase 1 — The Chain
+
+The one mechanism the app exists for, on one Board, and nothing else. Readings: a run of twenty
+Notes typed with Enter on `pixel-api36` and `small-api30`, on Gboard and on the AOSP keyboard; the
+typed Note never under the keyboard; process death mid-Chain keeps the text; no window but the
+Board's appears at any point (`dumpsys window`). Tests: Slot placement never overlaps a Note and
+wraps under the Chain's first Note.
+
+## Phase 2 — Arranging
+
+The gestures of ADR-0009 and the Colour swatches. Tests: the board-to-screen transform round-trips
+at every zoom. Readings: the gesture table on the emulators, and frame timing while dragging on a
+Board of 200 Notes on the test phone, since an emulator renders in software.
+
+## Phase 3 — Several Boards
+
+The Board list as the new start screen, reopening the last Board used; a new Board with a default
+name edited in place; delete with undo. Then the door: closed testing.
 
 ## Not in this plan
 
-*(what the app will deliberately never do, so a phase cannot quietly grow it back)*
+- **Anything over the network**: no sync, no accounts, no sharing or collaboration, no analytics.
+  Backup is the platform's Auto Backup.
+- **Ads**, ever.
+- **Images, drawings or attachments** on Notes, **arrows** between Notes, and **reminders**.
+- **A pop-up of any kind** (ADR-0008, ADR-0010).
