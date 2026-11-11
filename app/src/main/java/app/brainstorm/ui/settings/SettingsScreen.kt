@@ -136,7 +136,7 @@ private fun LanguageRow() {
 
 /**
  * Keyed on the message as well, so the snackbar is shown again in the language the reset has just
- * switched to. [undoable] lives in the ViewModel, so it survives the Activity being recreated.
+ * switched to.
  */
 @Composable
 private fun RestoreUndoSnackbar(

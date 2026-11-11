@@ -32,6 +32,9 @@ private class ReplacedSettings(
 
 class SettingsViewModel(
     private val preferences: AppPreferences,
+    private val applyTheme: (ThemeMode) -> Unit = ::applyThemeMode,
+    private val readLanguage: () -> AppLanguage? = ::currentAppLanguage,
+    private val applyLanguage: (AppLanguage?) -> Unit = ::setAppLanguage,
 ) : ViewModel() {
     // In the ViewModel rather than the composition: restoring the language recreates the Activity,
     // and the ViewModel is what survives that.
@@ -44,7 +47,7 @@ class SettingsViewModel(
 
     /** Preference and window both: see `theme/NightMode.kt`. */
     fun setThemeMode(mode: ThemeMode) {
-        applyThemeMode(mode)
+        applyTheme(mode)
         viewModelScope.launch { preferences.setThemeMode(mode) }
     }
 
@@ -55,14 +58,16 @@ class SettingsViewModel(
     /**
      * The old values are read before anything is reset, because the store's reset removes keys
      * without reading them and the language reset recreates the Activity. Language last for that
-     * reason.
+     * reason. A second restore while the first's undo is pending keeps the first snapshot: the
+     * second one would be of the defaults.
      */
     fun restoreDefaults() {
         viewModelScope.launch {
-            replaced.value = ReplacedSettings(preferences.settingsSnapshot(), currentAppLanguage())
+            val settings = preferences.settingsSnapshot()
+            replaced.compareAndSet(null, ReplacedSettings(settings, readLanguage()))
             preferences.restoreDefaults()
-            applyThemeMode(preferences.themeModeNow())
-            setAppLanguage(null)
+            applyTheme(preferences.themeModeNow())
+            applyLanguage(null)
         }
     }
 
@@ -71,8 +76,8 @@ class SettingsViewModel(
         replaced.value = null
         viewModelScope.launch {
             preferences.restoreSettings(previous.settings)
-            applyThemeMode(preferences.themeModeNow())
-            setAppLanguage(previous.language)
+            applyTheme(preferences.themeModeNow())
+            applyLanguage(previous.language)
         }
     }
 
