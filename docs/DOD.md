@@ -30,9 +30,8 @@ close. Whenever `APP_SCHEMA_VERSION` changes, all five hold before the release g
 
 ## Before the first upload
 
-- [ ] **Delete what the app does not need**, while deleting is free — [`optional-modules.md`](optional-modules.md)
-      lists each module's files and the five places around the code a strip reaches. Room, photos,
-      backup and reminders are each a data-loss or Data safety story you will otherwise defend forever.
+- [x] **Delete what the app does not need.** Phase 0: photos, reminders and WorkManager, and the
+      backup export went; Room, the tip and the WAL-checkpointing agent stayed ([`phase-0.md`](phase-0.md)).
 - [ ] **Decide `minSdk` deliberately, before launch.** The direction is asymmetric: raising it later
       strands existing installs on the last build that fitted them, lowering it later is free. If the
       only phone in the loop sits at the top of the range, every `SDK_INT` branch below it ships
@@ -42,13 +41,12 @@ close. Whenever `APP_SCHEMA_VERSION` changes, all five hold before the release g
       `make-feature-graphic.py`. Commit the concept image and record its provenance in
       `art/README.md` — where the art came from is the thing most likely to block a first upload, and
       it is discovered late.
-- [ ] **Replace the placeholder domain.** `data/ItemEntity.kt` and `ui/items/` — or delete them
-      (above).
-- [ ] **Rewrite `scripts/edge-to-edge.py`'s SCENES** against your screens. Until then the nightly
-      walks screens that do not exist, and `screenshots.py` cannot shoot a listing.
-- [ ] **Make the artifact allowlists yours.** `aab-permissions.py`'s EXPECTED, FORBIDDEN and
-      EXPECTED_ORIENTATION describe the template. Run all four `aab-*.py` scripts against a local
-      `bundleRelease` **before the first tag** — the first app built from it found its stale table in the publish
+- [x] **Replace the placeholder domain.** Board and Note, schema 1 ([`phase-0.md`](phase-0.md)).
+- [x] **Rewrite `scripts/edge-to-edge.py`'s SCENES** against the Board, Settings, Help and
+      feedback and the licences (phase 0).
+- [ ] **Make the artifact allowlists yours.** EXPECTED and FORBIDDEN rewritten in phase 0 and
+      read green on a release-shaped debug bundle; what is left is all four `aab-*.py` scripts against
+      a local `bundleRelease`, which needs the upload key, **before the first tag** — the first app built from it found its stale table in the publish
       workflow, after the tag, with the version already spent.
 - [ ] **Choose the palette.** Four seeds in `scripts/gen_scheme.py`, regenerate `theme/Color.kt`,
       read the contrast report it prints on stderr.
@@ -104,8 +102,8 @@ close. Whenever `APP_SCHEMA_VERSION` changes, all five hold before the release g
 ADR-0007. The code is in; these are the parts only Play and a phone can prove. The steps are
 *Selling the tip* in [`RELEASING.md`](RELEASING.md).
 
-- [ ] **Keep it or delete it, before the first upload.** Deleting is in
-      [`optional-modules.md`](optional-modules.md); keeping it costs Brazil's rating (14+).
+- [x] **Keep it or delete it, before the first upload.** Kept; its ask moved to the Board in
+      phase 0 (ADR-0007's amendment). It costs Brazil's rating (14+).
 - [ ] **A build with billing on internal testing**, then the four products created and active.
 - [ ] **One purchase from a licence tester** on the internal install, ending in the thank-you line,
       and the *same* tip bought again — the second purchase is the proof that the first was consumed.

@@ -53,3 +53,10 @@ else — and "missing media renders as a placeholder" already covers the other d
 - The crop is blind: there is no crop-and-zoom UI, so re-picking is the user's only recourse. Keep
   the crop centred and predictable.
 - Nothing upscales. A 300 px source is stored at 300 px, not blown up with invented pixels.
+
+## Amendment, 2026-11-11: Brainstorm stores no images
+
+Phase 0 deleted the media pipeline with every caller it had: `media/MediaFiles.kt`, its test, the
+`FileProvider` and `file_paths.xml`, and the Coil and ExifInterface dependencies. Images on Notes are
+out of scope (`PLAN.md`, *Not in this plan*). The reasoning above stands for the day that changes: a
+feature that brings images back starts from this ADR rather than from a bare `Bitmap.compress`.

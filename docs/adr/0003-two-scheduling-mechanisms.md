@@ -61,3 +61,14 @@ the user's patience on nudges that do not need any of it. If everything is urgen
   user**. Creating a channel quiet is a decision with no second attempt.
 - Testing any of this on a vendor ROM requires reading the autostart state first. A run against an
   unknown one proves nothing either way — `scripts/device-gate.py` reads it.
+
+## Amendment, 2026-11-11: Brainstorm schedules nothing
+
+Phase 0 deleted both mechanisms: the daily WorkManager sweep, the exact alarms, the boot and update
+receivers, the notification channel and the notification-permission ask, and with them
+`POST_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED`, `SCHEDULE_EXACT_ALARM` and the three permissions
+WorkManager merges (`WAKE_LOCK`, `FOREGROUND_SERVICE`, and `ACCESS_NETWORK_STATE`, which billing
+still merges). Reminders are out of scope (`PLAN.md`, *Not in this plan*), and the app does no
+background work at all, so `data/BackgroundSchemaGuard.kt` went too: the backup agent, the only
+process start without a screen, checkpoints the file without opening Room. A feature that needs to
+act later comes back here first; the split above is still the right one.
