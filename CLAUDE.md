@@ -1,7 +1,9 @@
-# <app name>
+# Brainstorm
 
-<One paragraph: what this app does, for whom, and the one constraint that shapes everything —
-"free, ad-free, no server, all data on the device", or whatever replaces it.>
+A sticky-notes board for brainstorming on Android. The one constraint that shapes everything:
+**adding a note never puts a pop-up in the way** — tap the board and type on the note itself, and
+Enter starts the next one beside it, so a run of ideas is typing and Enter with the keyboard up.
+Free, no ads, no account, all data on the device.
 
 - **Vocabulary:** [`CONTEXT.md`](CONTEXT.md) — use these terms in code and UI.
 - **Decisions and why:** [`docs/adr/`](docs/adr/) — read before changing anything they cover.
@@ -21,17 +23,10 @@ Don't restate ADR reasoning here; link to it. This file is loaded every session 
 
 ## Working with the person who owns this repo
 
-<Their background, and what to explain rather than assume. For example: "Fluent in
-JavaScript/TypeScript, new to Kotlin. Comment code where a Kotlin/Compose idiom has no direct JS
-analogue — `Flow` vs promises/observables, `suspend` vs `async`, `remember`/`derivedStateOf` vs
-`useMemo`, data class `copy()` vs object spread, sealed classes vs discriminated unions. Explain the
-*why*, don't restate the line. Prefer explicit and readable over clever.
-
-The Android **platform** is the other half of the gap and has no JS analogue at all: the manifest as
-a declaration the OS reads before any code runs, permission models that differ per API level, process
-death, and vendor ROMs overriding documented behaviour. Say when a constraint comes from the platform
-rather than from this codebase — that is the difference between "we chose this" and "Android will not
-let us do otherwise".">
+Code carries as few comments as possible: clearer names first, a comment only for a non-obvious
+*why*. Explain Kotlin and Compose idioms in chat or the PR description, not in the code. Say when a
+constraint comes from the Android platform rather than from this codebase — that is the difference
+between "we chose this" and "Android will not let us do otherwise".
 
 ## Stack
 
@@ -140,13 +135,18 @@ with a build to prove it.
 
 ## Environment notes
 
-<Fill this in for the machine and phone you actually develop on — it is the section that saves the
-most time, and none of it is discoverable from the code. What belongs here:>
-
-- Whether there is an Android Studio, or everything is CLI against a physical phone over USB.
+- **No Android Studio**: everything is CLI.
+- **Test on the emulators first** (`emulator -list-avds`: `pixel-api36`, `pixel-api37`,
+  `small-api30`, `fold-api36`, `tablet-api36`, `urgent-api26`, …), one per run, all at once. An
+  emulator reading is enough wherever an emulator can show the check; a real phone only for what it
+  cannot (vendor ROM behaviour, real-GPU frame timing, installs from Play).
 - **More than one device attached: name one.** Gradle and adb both reach every attached device;
-  set `ANDROID_SERIAL` (both honour it) or pass `adb -s <serial>`. List each phone here with its
-  serial, API level, and whether it is a test phone to drive at will or someone's phone in use.
+  set `ANDROID_SERIAL` (both honour it) or pass `adb -s <serial>`. Other sessions run their own
+  emulators on this machine: drive only the ones this session started.
+  - **The test phone**, `mnbm7hw8ivdqzx9l`: a Redmi Note 8 Pro, API 30, MIUI 12.5, drive at will.
+    **This PC's internet runs through its USB tether**, so its Wi-Fi stays on.
+  - **The owner's phone**, `132bc856`: a Redmi Note 14 Pro 5G, API 36, HyperOS, in use. Only when
+    the owner asks for it.
 - **A screenshot of a sleeping phone is its lock screen.** `adb shell svc power stayon usb` keeps it
   awake on USB, and `adb shell wm dismiss-keyguard` gets past a swipe lock.
 - **On Xiaomi/HyperOS, MIUI optimisation decides whether adb installs work.** Off, they are

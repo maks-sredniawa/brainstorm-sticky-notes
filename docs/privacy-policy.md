@@ -88,4 +88,4 @@ in the repository.
 
 ## Contact
 
-**<support email>**
+**brainstorm-sticky-notes.support@maksforge.com**
