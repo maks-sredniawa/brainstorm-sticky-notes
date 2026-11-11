@@ -130,7 +130,7 @@ snackbar (ADR-0010). Room stays, because Notes are read per Board and written on
 (ADR-0009). Schema 1 already holds every column phases 1–3 need: a Note's Colour, stacking order and
 deleted-at; a Board's name, pan x/y, zoom and deleted-at. So later phases add screens rather than
 migrations. The app opens on a single default Board. The palette and the mark are chosen here, as a
-design question put to the owner with options.
+design question put to the owner with options. Built: [`phase-0.md`](phase-0.md).
 
 ## Phase P — The pipeline
 

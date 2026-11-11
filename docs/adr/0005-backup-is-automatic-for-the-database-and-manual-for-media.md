@@ -77,3 +77,26 @@ system — for a feature the platform already provides.
   the format.
 - Media is merged rather than replaced on restore: filenames are UUIDs, so a collision means the same
   file, and keeping files the archive does not mention costs disk where deleting them costs photos.
+
+## Amendment, 2026-11-11: Auto Backup carries everything, and there is no manual export
+
+Brainstorm keeps no media and its data is a small database, so the two levels collapse to one.
+
+- **`AppBackupAgent` only checkpoints the WAL**, then hands over to the platform's own full backup
+  (`super.onFullBackup`). The reason for an agent at all is unchanged: static XML still cannot say
+  "flush first". It stays registered with `fullBackupOnly="true"`.
+- **The platform's default file set is what goes**: the database and the preferences store, with
+  `brainstorm.db-wal` and `brainstorm.db-shm` excluded by `backup_rules.xml` (Android 11 and
+  below) and `data_extraction_rules.xml` (12 and up), since the checkpoint has already folded them
+  in. The database is restored under its own name; nothing is staged or swapped.
+- **Every preference reaches the next phone.** That is now intended: the theme, the last Board
+  opened, and the Tip's answer (ADR-0007's amendment). The language is held by the platform, not
+  the store, and does not travel.
+- **There is no manual export or restore**: `data/backup/`, `ui/backup/`, the manifest, the zip
+  format, the staging swap, the quota budget, the backup marker and `scripts/upgrade-diff.py` are
+  gone, and so is sharing a file (`ui/common/Share.kt`). The consequences above that describe them
+  no longer apply.
+
+A Note row is a few hundred bytes, so the 25 MB quota holds tens of thousands of them: the
+over-quota failure that shaped the original decision has little to bite on. It is still the
+failure to watch for if Notes ever carry more than text.

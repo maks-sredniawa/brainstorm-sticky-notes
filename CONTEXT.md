@@ -15,7 +15,7 @@ user-facing word genuinely differ, both are written here with the difference sta
 | **Chain** | the run of Notes typed one after another with Enter, from the first tap until Back or the keyboard is hidden (ADR-0008) | batch, session |
 | **Slot** | a Note-sized cell of the invisible grid the Chain and `+` place new Notes on; free when no Note overlaps it | position, cell |
 | **Colour** | one of the fixed set a Note can take, stored by name, yellow by default | theme, tag, label |
-| **Tip** | a one-off payment to the developer through Google Play that **unlocks nothing** (ADR-0007). The Board mentions it once per install, after the 30th Note; Help and feedback offers it for good | donation, support the project, premium, supporter |
+| **Tip** | a one-off payment to the developer through Google Play that **unlocks nothing** (ADR-0007). The Board mentions it once, after the 30th Note and 30 days, and Auto Backup carries the answer; Help and feedback offers it for good | donation, support the project, premium, supporter |
 
 ## Words we deliberately avoid
 

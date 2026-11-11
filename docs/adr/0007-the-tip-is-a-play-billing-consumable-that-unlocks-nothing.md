@@ -71,3 +71,18 @@ Billing, and it unlocks nothing.**
 - **One more dependency and one more permission**: the billing library, `lifecycle-process`, and
   `BILLING` in the artifact. The licences screen links Google's terms for the Play services artifacts
   billing brings in; their text is not ours to ship.
+
+## Amendment, 2026-11-11: the ask lives on the Board and its answer travels
+
+- **The card moved from the Items screen to the Board**, anchored at the bottom of the surface,
+  never over the top bar. It is a card, not a dialog (ADR-0010).
+- **The measure of use is 30 Notes, and the 30 days stay.** `tipAskDue` asks for both: at least
+  30 live Notes on the device, across every Board, and 30 days since `firstInstallTime`. The days
+  stay because 30 Notes can be one afternoon's brainstorm, and the ask is meant for someone who
+  has come back to the app, not someone in their first session. The count is read from the
+  database rather than kept as a counter, so phase 1 owes it nothing and a Note deleted with its
+  undo window closed no longer counts.
+- **"Once per install" becomes "once", and the consequence above flips.** The answer is a
+  preference, and Auto Backup now carries the preferences store (ADR-0005's amendment), so a user
+  who answered and moves phones by restoring a backup is **not** asked again. A new install without
+  a restore is asked once more, after its own 30 days, because `firstInstallTime` is not restored.
