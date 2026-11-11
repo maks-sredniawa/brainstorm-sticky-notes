@@ -1,8 +1,6 @@
 # Vocabulary
 
-<The words this app uses, and the ones it does not. Fill this in early — it is cheap now and
-expensive later, because a name that is wrong in the model is wrong in the schema, the UI copy, every
-translation of it, and the URL scheme.>
+The words this app uses, and the ones it does not.
 
 **The rule this file exists to enforce: one concept, one word, everywhere.** The entity, the DAO, the
 route key, the string resource and the sentence in the UI all use it. When the domain word and the
@@ -12,13 +10,19 @@ user-facing word genuinely differ, both are written here with the difference sta
 
 | Term | Means | Not |
 | --- | --- | --- |
-| **Item** | *the placeholder — replace it* | |
+| **Board** | one brainstorm: a named canvas of Notes, with its own pan and zoom. Polish *tablica* | canvas, wall, project, page |
+| **Note** | one idea on a Board: short text, a position and a Colour. Polish *karteczka* | card, sticky, post-it, item |
+| **Chain** | the run of Notes typed one after another with Enter, from the first tap until Back or a tap outside (ADR-0008) | batch, session |
+| **Slot** | a Note-sized cell of the invisible grid the Chain and `+` place new Notes on; free when no Note overlaps it | position, cell |
+| **Colour** | one of the fixed set a Note can take, stored by name, yellow by default | theme, tag, label |
 | **Tip** | a one-off payment to the developer through Google Play that **unlocks nothing** (ADR-0007). The home screen mentions it once per install; Help and feedback offers it for good | donation, support the project, premium, supporter |
 
 ## Words we deliberately avoid
 
-<For example: "'delete' is reserved for something irreversible; anything recoverable is 'archived'."
-The value here is in the distinctions, not the definitions.>
+- **Pop-up, dialog** — Brainstorm has none (ADR-0008, ADR-0010). A snackbar with *Undo* is not one.
+- **Post-it** is a trademark: never in code, copy or the listing. **Sticky note** appears only in
+  store text, where people search for it; in the app it is a Note.
+- **Delete** means gone once the undo snackbar closes. There is no archive or trash.
 
 ## Naming conventions in code
 
