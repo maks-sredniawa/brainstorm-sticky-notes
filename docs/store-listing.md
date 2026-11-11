@@ -111,6 +111,20 @@ note; the feature it made possible is. A release where nothing user-visible chan
 heading — rename it and say so in one line, so the decision is deliberate rather than made by
 default.
 
+### 0.2.0 — Brainstorm's own colours
+
+**English** — 52/500:
+
+```
+New colours: indigo and amber, with a matching icon.
+```
+
+**Polish** — 51/500:
+
+```
+Nowe kolory: indygo i bursztyn, z dopasowaną ikoną.
+```
+
 ### 0.1.0 — the first build
 
 **English** — 18/500:
