@@ -26,9 +26,10 @@ bolt punched through it, amber `tertiaryContainer` on an indigo `primary` ground
   regenerates is the drift the first app built from this template found the first time its palette
   moved.
 - Take the colours from the app's generated scheme (`scripts/gen_scheme.py`) rather than picking
-  them for the icon, so the identity and the app agree. **Judge the ground at 44dp on a real home
-  screen, light and dark**: a dark tone of a warm hue is brown, and a gradient's middle is the same
-  brown at launcher size. A flat mid-tone role (`surfaceVariant`) under `primary` is what survived.
+  them for the icon, so the identity and the app agree. What ships is a cool `primary` ground under
+  a `tertiaryContainer` amber ink: indigo stays indigo at dark tones. A warm hue is never the ground,
+  because a dark tone of a warm hue is brown, and a gradient's middle is the same brown at launcher
+  size. **Judge the ground at 44dp on a real home screen, light and dark.**
 - The feature graphic **reads its colours out of `theme/Color.kt`**, so a regenerated palette
   reaches the listing by re-running the script. Pasted inks stay the old hue on a ground that moved.
 - **The hole must be a real hole in the path**, not a shape painted in the background colour. A
