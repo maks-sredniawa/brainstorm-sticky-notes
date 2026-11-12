@@ -16,7 +16,7 @@ was extracted from and the first app built from it settled on exactly this split
 
 ## Status
 
-- [ ] **Phase 0** — Skeleton: the template's Items, photos, reminders and backup export/restore
+- [x] **Phase 0** — Skeleton: the template's Items, photos, reminders and backup export/restore
   stripped, the `BackupAgent` reduced to checkpointing the WAL; Room kept with the Board and Note
   tables and one default Board; the tip's ask moved to the Board; *Restore to default* made
   undoable; Brainstorm's palette and mark
@@ -141,17 +141,20 @@ upload.
 
 ## Phase 1 — The Chain
 
-The one mechanism the app exists for, on one Board, and nothing else. Readings: a run of twenty
-Notes typed with Enter on `pixel-api36` and `small-api30`, on Gboard and on the AOSP keyboard; the
+The one mechanism the app exists for, on one Board, and nothing else. ADR-0008's "zoom to at least
+1× while typing" moves to phase 2, the first phase that can set a zoom other than 1. Readings: a run
+of twenty Notes typed with Enter on `pixel-api36` and `small-api30`, on Gboard and on the AOSP
+keyboard, and on `urgent-api26`, where the keyboard's going is read from the window's resize; the
 typed Note never under the keyboard; hiding the keyboard, by the first Back or the keyboard's own
 hide key, ends the Chain like Back; process death mid-Chain keeps the text; a kill during the undo
 window leaves no deleted Note after the next start; no window but the Board's appears at any point
 (`dumpsys window`). Tests: Slot placement never overlaps a Note and wraps under the Chain's first
-Note at the row width it is given.
+Note at the row width it is given. Being built: [`phase-1.md`](phase-1.md).
 
 ## Phase 2 — Arranging
 
-The gestures of ADR-0009, and the Colour swatches added to the editing row beside delete. Tests:
+The gestures of ADR-0009, and the Colour swatches added to the editing row beside delete. With the
+pinch comes ADR-0008's zoom to at least 1× while a Note is typed. Tests:
 the board-to-screen transform round-trips at every zoom. Readings: the gesture table on the emulators, and frame timing while dragging on a
 Board of 200 Notes on the test phone, since an emulator renders in software.
 
