@@ -16,8 +16,8 @@ database with the text that was typed.
 **`PLAN.md`'s paragraph needs two changes.** "Zooms to at least 1× while a Note is typed" (ADR-0008)
 has nothing to act on yet: nothing before phase 2 can set a zoom other than 1, so it moves to phase 2
 with the pinch that makes it reachable. And the readings need an API 26 emulator as well as the two
-named. Below API 30 Compose gets no keyboard inset, so "the keyboard was hidden" has to be read from a
-different signal there (section 5).
+named, because whether Compose sees the keyboard as an inset below API 30 has not been read on a
+device (section 1), and how the Chain notices the keyboard going depends on it (section 5).
 
 ---
 
@@ -26,10 +26,12 @@ different signal there (section 5).
 - **A window that pads itself for the keyboard, differently on each side of API 30.** `MainActivity`
   sets `decorFitsSystemWindows = false` and, from API 30, `SOFT_INPUT_ADJUST_NOTHING`.
   `Modifier.imePadding()` in `Navigation.kt` shrinks the content above the keyboard. Below API 30 the
-  manifest's `adjustResize` resizes the window instead, because `WindowInsets.ime` is not reported
-  there. That is an Android platform constraint, not this codebase's choice. **Either way the Board's
-  box already ends at the top of the keyboard**, so "above the keyboard" means "inside the Board's
-  box", on every supported version.
+  manifest's `adjustResize` stays in force. `MainActivity`'s comment says that is because
+  `WindowInsets.ime` is not reported there, but androidx.core's `WindowInsetsCompat` is written to
+  report the keyboard as an inset from API 21 when the window does not fit system windows. Neither has
+  been read on a device, so the gate reads it on `urgent-api26` (section 1), and C corrects the comment
+  if the reading contradicts it. **Either way the Board's box already ends at the top of the
+  keyboard**, so "above the keyboard" means "inside the Board's box", on every supported version.
 - **Schema 1 with every column this phase writes**: a Note's text, position, stacking order and
   `deletedAt`. No migration.
 - **The purge at start (phase 0, R6)**, which already removes a soft-deleted row that missed its undo
@@ -110,18 +112,29 @@ The travelling editor is preferred because nothing in it ever hands focus over. 
 is whether replacing its whole text makes a keyboard restart its input, and whether a restart shows
 as a hide and a show.
 
+**A second question, on `urgent-api26`: does Compose see the keyboard below API 30?** The probe logs
+`isVisible(ime())` and the keyboard's bottom inset at each show and hide there. The answer picks
+section 5's signal below API 30, and is recorded with the verdict.
+
 ### The apparatus
 
-`app/src/debug/…/ui/board/ImeProbe.kt` logs every keyboard inset animation (start, end and the final
-`isVisible(ime)`) to logcat under the tag `ImeProbe`. It uses `ViewCompat.setWindowInsetsAnimationCallback`
-on API 30+. Below 30, where the inset is not reported, it logs every change of the Board box's
-height instead. `app/src/release/` has the no-op half (`CLAUDE.md`: developer-only surface lives in
-`debug/`). The probe stays after the gate, because readings R1 and R3 use it.
+`app/src/debug/…/ui/board/ImeProbe.kt` logs to logcat under the tag `ImeProbe`, on every API: each
+keyboard inset animation (start and end), the final `isVisible(ime())` and the keyboard's bottom
+inset, and every change of the Board box's height. It uses `ViewCompat.setWindowInsetsAnimationCallback`,
+which androidx.core backports below API 30; whether the backport fires on `urgent-api26` is part of
+the reading, and the box-height lines are the cross-check when it does not. `app/src/release/` has
+the no-op half (`CLAUDE.md`: developer-only surface lives in `debug/`). The probe stays after the
+gate, because readings R1 and R3 use it.
 
-Read with `adb logcat -s ImeProbe`, ten Enters typed through `adb shell input text` and
-`adb shell input keyevent KEYCODE_ENTER`, and `adb shell screenrecord` as a cross-check for a hide
-the callback misses. Switch keyboards with `adb shell ime list -s` and `adb shell ime set …`. If an
-image has no AOSP keyboard, the reading says so and names the image that did.
+Read with `adb logcat -s ImeProbe`, ten rounds of `adb shell input text` and a tap on the keyboard's
+own action key (`adb shell input tap` at the key, located from a screenshot of each keyboard on each
+emulator and named in the reading), and `adb shell screenrecord` as a cross-check for a hide the
+callback misses. The action key is what a user presses, and it reaches the editor as a keyboard
+action, the path whose focus and restart behaviour the verdict is about. `adb shell input keyevent
+KEYCODE_ENTER` is a hardware key that arrives as a typed newline and exercises only the newline
+fallback (section 4), so it is read as a cell of its own (R9), never in place of the action key.
+Switch keyboards with `adb shell ime list -s` and `adb shell ime set …`. If an image has no AOSP
+keyboard, the reading says so and names the image that did.
 
 ### The verdicts, decided now rather than argued about later
 
@@ -175,13 +188,13 @@ the spot, and it may overlap another Note. The Chain's grid is anchored there.
 The ViewModel holds the state and carries out the writes. Every rule in ADR-0008 is a row of this
 table, and each row is a unit test (section *Tests*).
 
-| Event | Not editing | Editing a Note in a Chain |
+| Event | Not editing | Editing a Note |
 | --- | --- | --- |
 | **Tap on empty Board** | start a Chain at the tap point, with a new blank Note | leave the current Note, then start a new Chain at the tap point |
 | **`+`** | start a Chain with a new blank Note at `nearestFreeSlot` | (hidden while editing) |
-| **Tap on a Note** | edit it (no Chain) | leave the current Note, then edit the tapped one |
+| **Tap on a Note** | edit it; a Chain anchored at it starts on Enter | leave the current Note, then edit the tapped one |
 | **Text changed** | — | save the text (section 6) |
-| **Enter** | — | if the Note has text: leave it, and open a new blank Note at `nextChainSlot`. If it is empty: nothing |
+| **Enter** | — | if the Note has text: leave it, and open a new blank Note at `nextChainSlot`. If it is empty, new or emptied by the user: nothing |
 | **Back / keyboard hidden** | — | leave the current Note; the Chain ends |
 
 **Leaving a Note** depends on whether it was new in this edit and whether it is empty:
@@ -191,9 +204,11 @@ table, and each row is a unit test (section *Tests*).
 | **New in this Chain** | kept as typed | **dropped without a word**: hard-deleted if it was ever written (ADR-0008) |
 | **Existed before this edit** | kept as typed | **soft-deleted with *Undo*** (ADR-0008, ADR-0010) |
 
-**Enter on an empty Note does nothing.** The alternative, ending the Chain on a second Enter as list
-apps do with an empty bullet, is a behaviour ADR-0008 does not describe. It is listed under *Owner's
-call* rather than decided here.
+**Enter on an empty Note does nothing**, whether it is a new blank Note or an existing one the user
+has emptied. Either is left by a tap elsewhere, Back or a hidden keyboard, and the table above says
+what then happens to it. The alternative, ending the Chain on a second Enter as list apps do with an
+empty bullet, is a behaviour ADR-0008 does not describe. It is listed under *Owner's call* rather
+than decided here.
 
 **Editing a Note outside a Chain** (a tap on an existing Note) still chains: Enter after editing it
 opens a new Note at `nextChainSlot`, with the Chain anchored at the edited Note. ADR-0008 gives Enter
@@ -204,10 +219,13 @@ one meaning everywhere, and a second meaning only for edits would be a second ru
 - **`BasicTextField` with a `TextFieldState`**, multi-line so the text wraps,
   `KeyboardOptions(imeAction = ImeAction.Next, capitalization = Sentences, autoCorrectEnabled = true)`,
   and `onKeyboardAction` raising **Enter**.
-- **The newline fallback.** An `InputTransformation` turns a lone `"\n"` typed at the cursor into the
-  **Enter** event and drops the character. That covers keyboards that ignore `ImeAction.Next`, and a
-  hardware keyboard's Enter, which arrives as a newline. A pasted run of text has its line breaks
-  turned into spaces and does not chain: a paste is one Note.
+- **The newline fallback.** An `InputTransformation` drops a lone `"\n"` typed at the cursor and
+  records that Enter was typed; the ViewModel raises the **Enter** event after the edit has
+  committed, as a posted event. It cannot be raised from inside the transformation: `transformInput`
+  runs within the `TextFieldState`'s own edit, and Enter clears that same state when the travelling
+  editor moves on, which Compose rejects as a nested edit. That covers keyboards that ignore
+  `ImeAction.Next`, and a hardware keyboard's Enter, which arrives as a newline. A pasted run of text
+  has its line breaks turned into spaces and does not chain: a paste is one Note.
 - **It looks like the Note.** The editor is drawn at the Note's place with the Note's width, colour,
   shape and shadow, and the Note's own `NoteCard` is not drawn while it is edited. The user is typing
   on the Note, as ADR-0008 says, and not in a field placed over it.
@@ -228,16 +246,17 @@ with one spacing step of margin (`Spacing.base`). The pan is animated with a spr
 overshoot. ADR-0008's consequence asks for "steady rather than jumpy", and centring would move the
 Board on every Enter. The pan is held in the ViewModel, in memory only (section *What is in*).
 
-**The keyboard being hidden ends the Chain.** The signal depends on the API level:
+**The keyboard being hidden ends the Chain**, read as `WindowInsets.isImeVisible` going from true to
+false. From API 30 the inset is reported (`MainActivity`). Below API 30 the same signal is used if
+the gate's second question (section 1) finds it reported on `urgent-api26`. If it does not, C does
+not start on a guess: the verdict names a below-30 signal from what the probe logged, and this
+section is amended with it. A height rule, such as the Board's box growing back by some fraction, is
+not that fallback as it stands: a rotation or a multi-window resize grows the box too, and would end
+a Chain the user did not end.
 
-| API | Signal | Why |
-| --- | --- | --- |
-| 30 and up | `WindowInsets.isImeVisible` going from true to false | the inset is reported (`MainActivity`) |
-| 26–29 | the Board box growing back by more than a third of its height while editing | the window is resized by `adjustResize`, and no inset is reported. A platform constraint |
-
-Both are **edges, never levels**. A Chain with a hardware keyboard, where the soft keyboard is never
-shown, does not end at its first keystroke. If the gate took verdict 3, a hide ends the Chain only
-when no show follows within 300 ms.
+The signal is an **edge, never a level**. A Chain with a hardware keyboard, where the soft keyboard
+is never shown, does not end at its first keystroke. If the gate took verdict 3, a hide ends the
+Chain only when no show follows within 300 ms.
 
 **Back while editing** ends the Chain through a `BackHandler`. The first Back usually never reaches
 it, because the keyboard consumes it to hide itself. The hidden-keyboard edge then ends the Chain,
@@ -254,27 +273,39 @@ which while typing is just above the keyboard, where the Note being typed is.
 - **A new Note's row is written at its first non-empty text**, with `@Upsert`: id, Board, position,
   `stackOrder` one above the Board's highest, text and `updatedAt`. Every later keystroke upserts the
   same row. A Note that never had text never reaches the database.
+- **A Note emptied and not yet left** is a live row with blank text, because the keystroke that
+  empties it is saved like any other. If the process dies before the Note is left, the purge at
+  start removes live Notes whose text is blank (`trim(text) = ''`) beside the soft-deleted ones, so
+  the Board never reopens with the blank Note ADR-0008 says cannot exist. An existing Note emptied
+  this way goes without *Undo*, like one whose undo window a process death cut short (section 7).
 - **Process death** keeps the text, because it is already in Room. It does not keep the Chain or
   which Note was being edited. The Board reopens with the Note on it and the keyboard down. Keeping a
   Chain across a process death would mean restoring focus into a window the system has just rebuilt,
   for a case the user caused by leaving.
-- **A rotation** keeps everything: the ViewModel and its `TextFieldState` survive the Activity.
+- **A rotation** recreates the Activity, since the manifest declares no `configChanges`. The text,
+  the Chain and a pending undo are held in the ViewModel, which survives it. Whether the editor comes
+  back focused with the keyboard up, and whether the Chain is still going, is read (R10) rather than
+  assumed.
 
-DAO additions: `upsert(note)`, `softDelete(id, at)`, `restore(id)`, `hardDelete(id)`, and the Board's
-highest `stackOrder`. Every query a screen reads already filters `deletedAt IS NULL`, so a
+DAO additions: `upsert(note)`, `softDelete(id, at)`, `restore(id)`, `hardDelete(id)`, `purgeBlank()`
+beside `purgeDeleted()`, and the Board's highest `stackOrder`. Every query a screen reads already filters `deletedAt IS NULL`, so a
 soft-deleted Note disappears from the Board the moment it is marked, and reappears unchanged on
 *Undo*, with the same position and stacking order (ADR-0010's consequence).
 
 ## 7. Deleting, with Undo
 
 - **Delete note** in the editing row soft-deletes the Note being edited and ends the Chain. **Leaving
-  an existing Note empty** soft-deletes it too, and the Chain goes on if Enter caused it.
+  an existing Note empty** soft-deletes it too.
 - **A snackbar, *Note deleted* / *Undo***, is shown in the Board's `Scaffold` and padded above the
   keyboard. *Undo* clears `deletedAt`, and the Note returns in its place and stacking order. It is
   not reopened for editing: the user undid a deletion, not a decision to stop typing.
-- **The window closes** when the snackbar is dismissed without *Undo*, or when the app stops
-  (`Lifecycle.Event.ON_STOP`). The row is then hard-deleted. A process death in the window leaves the
-  row marked, and the purge at the next start removes it (phase 0, section 4).
+- **The window closes** when the snackbar is dismissed without *Undo*, or when the app goes to the
+  background (`ProcessLifecycleOwner`'s `ON_STOP`, ADR-0010). The row is then hard-deleted. Not the
+  screen's own `ON_STOP`: a rotation or a theme switch recreates the Activity and stops it, and that
+  is not leaving the app. The pending undo is held in the ViewModel, so it outlives a recreation and
+  its snackbar is shown again; a `showSnackbar` cancelled by the recreation is not a dismissal. A
+  process death in the window leaves the row marked, and the purge at the next start removes it
+  (phase 0, section 4).
 - **One undo at a time.** A second deletion closes the first one's window (its row is hard-deleted)
   and shows its own snackbar. A stack of undos would be a trash by another name, which ADR-0010
   rejected.
@@ -302,7 +333,8 @@ already exists.
   full centre, and breaks ties the same way whatever the list order. Fails towards Notes typed on top
   of each other.
 - **`ChainTest`** — one test per row of section 3's two tables: Enter on text opens the next Slot;
-  Enter on empty does nothing; a new empty Note is dropped with no undo and no write if it never had
+  Enter on empty does nothing, on a new Note and on an emptied existing one; a tapped Note's Enter
+  starts a Chain anchored at it; a new empty Note is dropped with no undo and no write if it never had
   text; an existing Note left empty is soft-deleted with *Undo*; a tap during a Chain leaves the
   current Note first; a hidden keyboard ends the Chain, and a 300 ms hide-and-show does not if
   verdict 3 holds. Fails towards losing a Note or keeping a blank one.
@@ -311,7 +343,8 @@ already exists.
   breaks that ADR-0008 rules out.
 - **`BoardRepositoryTest`** (instrumented, extended) — upsert inserts and then updates the same row;
   soft delete hides a Note from `observeNotes` and restore brings it back with its position and
-  stacking order; hard delete removes it; the highest `stackOrder` ignores deleted Notes.
+  stacking order; hard delete removes it; the highest `stackOrder` ignores deleted Notes;
+  `purgeBlank` removes live Notes with blank text and keeps every other.
 
 ## Documents this phase amends
 
@@ -343,7 +376,8 @@ already exists.
 
 ## Owner's call
 
-- **Enter on an empty Note: nothing, or end the Chain?** Built as *nothing* (section 3). Ending the
+- **Enter on an empty Note: nothing, or end the Chain?** Built as *nothing* for every empty Note, a
+  new blank one or an existing one the user emptied (section 3). Ending the
   Chain on a second Enter would give a one-key way out that list apps have taught people, but it is a
   new rule in ADR-0008, and a stray double Enter would close the keyboard mid-run. Recommendation:
   keep *nothing*, and revisit after the closed test if testers look for a way out.
@@ -358,11 +392,13 @@ names the emulator on every command.
 
 | # | Reading | Command | Result |
 | --- | --- | --- | --- |
-| R1 | Twenty Notes in one run, keyboard never hidden: `pixel-api36` and `small-api30` × Gboard and AOSP, and `urgent-api26` | `adb shell input tap` on the Board, then twenty rounds of `input text` and `input keyevent KEYCODE_ENTER`; `adb logcat -s ImeProbe`; then pull `brainstorm.db` with `-wal` and count the rows | *(per cell: hides seen, rows written, texts as typed)* |
+| R1 | Twenty Notes in one run, keyboard never hidden: `pixel-api36` and `small-api30` × Gboard and AOSP, and `urgent-api26` | `adb shell input tap` on the Board, then twenty rounds of `input text` and `input tap` on the keyboard's action key (located per keyboard from a screenshot, section 1); `adb logcat -s ImeProbe`; then pull `brainstorm.db` with `-wal` and count the rows | *(per cell: hides seen, rows written, texts as typed)* |
 | R2 | The Note being typed is never under the keyboard | after each Enter: the editor's bounds from `uiautomator dump` against the keyboard's frame from `dumpsys window windows` | *(…)* |
 | R3 | Hiding the keyboard ends the Chain, by Back and by the keyboard's hide key, on API 36 and on API 26 | `input keyevent KEYCODE_BACK` mid-Chain; then a new Chain ended with the hide key; `ImeProbe`, then `uiautomator dump` shows no focused field, and an empty Note left behind has no row | *(…)* |
-| R4 | A process death mid-Chain keeps the text | type a Note, then `adb shell 'run-as <pkg> kill -9 $(pidof <pkg>)'`, start the app, pull the database with `-wal` | *(…)* |
+| R4 | A process death mid-Chain keeps the text, and leaves no blank Note | type a Note, then `adb shell 'run-as <pkg> kill -9 $(pidof <pkg>)'`, start the app, pull the database with `-wal`; again after clearing a new Note and after clearing an existing one, without leaving it: no live row with blank text | *(…)* |
 | R5 | A kill during the undo window leaves no deleted Note after the next start | delete a Note, kill as in R4 inside the snackbar's window, start, pull with `-wal`: no row with `deletedAt`, the Note gone | *(…)* |
 | R6 | No window but the Board's at any point | `dumpsys window windows` at each step of R1 and R3: only `MainActivity`, the keyboard and system bars | *(…)* |
 | R7 | *Undo* returns a Note to its place and stacking order | delete a Note under another, *Undo*, `uiautomator dump` bounds and the row's `stackOrder` before and after | *(…)* |
 | R8 | The instrumented and unit tests pass | `./gradlew test connectedDebugAndroidTest` | *(…)* |
+| R9 | A hardware Enter chains through the newline fallback | ten rounds of `input text` and `input keyevent KEYCODE_ENTER` on `pixel-api36`; `uiautomator dump` and the pulled rows show ten Notes with no line breaks | *(…)* |
+| R10 | A rotation keeps the text, and an open undo window | mid-Chain: `adb shell settings put system accelerometer_rotation 0`, then `user_rotation 1`; `uiautomator dump` for the text and whether a field is focused, `ImeProbe` for the keyboard, and whether Enter still chains. Then delete a Note, rotate back inside the snackbar's window, *Undo*, pull with `-wal`: the row is live | *(…)* |
