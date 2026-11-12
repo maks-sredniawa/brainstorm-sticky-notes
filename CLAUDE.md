@@ -67,8 +67,8 @@ between "we chose this" and "Android will not let us do otherwise".
 - **Developer-only surface lives in `app/src/debug/`, never in `main/` behind `BuildConfig.DEBUG`.**
   With `isMinifyEnabled = false` a statically-false branch is still compiled into the release AAB —
   a hide, not a strip — and its strings are still inside the translation gate. Each seam is one
-  file per variant with a no-op in `src/release/`: `ui/settings/DebugSettings.kt` and
-  `ui/wipe/SchemaMismatchContinue.kt`.
+  file per variant with a no-op in `src/release/`: `ui/settings/DebugSettings.kt`,
+  `ui/wipe/SchemaMismatchContinue.kt` and `ui/board/ImeProbe.kt`.
 - **Colours come from `MaterialTheme`, never literals.** The palette is generated from four seeds by
   `scripts/gen_scheme.py`; edit the seeds and regenerate, never a single role.
 - **Spacing comes from `theme/Spacing.kt`.** Six steps on a 4dp grid; no screen invents a seventh.
@@ -108,8 +108,8 @@ app/src/main/java/<namespace>/
   ui/          Compose screens + ViewModels, one package per area: board/, settings/, support/
 
 app/src/debug/    the developer-only build: the sample-Notes seeder, Settings' debug section and its
-                  strings, the schema-mismatch screen's continue button, and SeedReceiver for the
-                  capture driver
+                  strings, the schema-mismatch screen's continue button, the keyboard probe
+                  (`ImeProbe`), and SeedReceiver for the capture driver
 app/src/release/  only the no-op half of each seam, so main/ can call it unconditionally
 scripts/          the Python toolchain. project.py is the one place the app's identity lives
 art/             mark.py is the identity; both generators derive from it
