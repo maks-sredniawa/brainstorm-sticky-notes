@@ -46,8 +46,6 @@ fun MainNavigation(modifier: Modifier = Modifier) {
 
     NavDisplay(
         backStack = backStack,
-        // `MainActivity` stops the system panning the window on API 30+, so the keyboard is an inset
-        // this padding answers.
         modifier = modifier.imePadding(),
         entryDecorators = appEntryDecorators(),
         onBack = {
