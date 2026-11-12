@@ -294,8 +294,8 @@ which while typing is just above the keyboard, where the Note being typed is.
 
 ## 6. Every keystroke saved
 
-- **One writer.** The ViewModel sends every `NoteWrite` to a single coroutine that applies them in
-  order. A save can therefore never land after the deletion that followed it, and a Note's last
+- **One writer.** The ViewModel sends every `NoteWrite` to a single coroutine that carries them out
+  in order. A save can therefore never land after the deletion that followed it, and a Note's last
   character is never lost to a reordering.
 - **A new Note's row is written at its first non-empty text**, with `@Upsert`: id, Board, position,
   `stackOrder` one above the Board's highest, text and `updatedAt`. Every later keystroke upserts the
@@ -318,8 +318,8 @@ which while typing is just above the keyboard, where the Note being typed is.
 Note and the purge use. SQLite's `trim()` strips only spaces, so the purge reads the live texts and
 tests them in Kotlin rather than in SQL.
 
-DAO additions: `upsert(note)`, `softDelete(id, at)`, `restore(id)`, `hardDelete(ids)`, the live
-texts for `purgeBlank()` beside `purgeDeleted()` (both in `BoardRepository`), and the Board's highest
+DAO additions: `upsert(note)`, `find(id)`, `softDelete(id, at)`, `restore(id)`, `hardDelete(ids)`,
+the live texts for `purgeBlank()` beside `purgeDeleted()` (both in `BoardRepository`), and the Board's highest
 `stackOrder`, soft-deleted Notes included. Every query a screen reads already filters `deletedAt IS NULL`, so a
 soft-deleted Note disappears from the Board the moment it is marked, and reappears unchanged on
 *Undo*, with the same position and stacking order (ADR-0010's consequence).
