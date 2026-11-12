@@ -50,6 +50,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -65,8 +66,6 @@ import app.brainstorm.data.Note
 import app.brainstorm.data.NoteColour
 import app.brainstorm.theme.Spacing
 import app.brainstorm.ui.appViewModelExtras
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.collectLatest
 import kotlin.time.Duration.Companion.milliseconds
 
 private val NOTE_MAX_HEIGHT = 240.dp
@@ -154,25 +153,13 @@ fun BoardScreen(
     }
 }
 
-/**
- * An edge, never a level: a hardware keyboard never shows the soft one. A hide followed by a show
- * within [KEYBOARD_GONE_AFTER] is not one: a rotation reports such a blink (phase-1.md section 5).
- */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun OnKeyboardHidden(onHidden: () -> Unit) {
     val visible by rememberUpdatedState(WindowInsets.isImeVisible)
     val currentOnHidden by rememberUpdatedState(onHidden)
     LaunchedEffect(Unit) {
-        var wasVisible = false
-        snapshotFlow { visible }.collectLatest { isVisible ->
-            val hidden = wasVisible && !isVisible
-            wasVisible = isVisible
-            if (hidden) {
-                delay(KEYBOARD_GONE_AFTER)
-                currentOnHidden()
-            }
-        }
+        snapshotFlow { visible }.keyboardHides(KEYBOARD_GONE_AFTER).collect { currentOnHidden() }
     }
 }
 
@@ -267,7 +254,12 @@ private fun NoteEditor(
             onKeyboardAction = { onEnter() },
         )
     }
-    LaunchedEffect(focus) { focus.requestFocus() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    // A field that already has focus does not bring a hidden keyboard back by itself.
+    LaunchedEffect(note.id) {
+        focus.requestFocus()
+        keyboard?.show()
+    }
 }
 
 @Composable
