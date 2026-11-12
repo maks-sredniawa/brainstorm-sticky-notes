@@ -302,7 +302,7 @@ which while typing is just above the keyboard, where the Note being typed is.
   same row. A Note that never had text never reaches the database.
 - **A Note emptied and not yet left** is a live row with blank text, because the keystroke that
   empties it is saved like any other. If the process dies before the Note is left, the purge at
-  start removes live Notes whose text is blank (`trim(text) = ''`) beside the soft-deleted ones, so
+  start removes live Notes whose text is empty beside the soft-deleted ones, so
   the Board never reopens with the blank Note ADR-0008 says cannot exist. An existing Note emptied
   this way goes without *Undo*, like one whose undo window a process death cut short (section 7).
 - **Process death** keeps the text, because it is already in Room. It does not keep the Chain or
@@ -314,15 +314,21 @@ which while typing is just above the keyboard, where the Note being typed is.
   back focused with the keyboard up, and whether the Chain is still going, is read (R10) rather than
   assumed.
 
-DAO additions: `upsert(note)`, `softDelete(id, at)`, `restore(id)`, `hardDelete(id)`, `purgeBlank()`
-beside `purgeDeleted()`, and the Board's highest `stackOrder`. Every query a screen reads already filters `deletedAt IS NULL`, so a
+**Empty** means whitespace only, by one Kotlin test (`String.isEmptyNoteText()`) that both leaving a
+Note and the purge use. SQLite's `trim()` strips only spaces, so the purge reads the live texts and
+tests them in Kotlin rather than in SQL.
+
+DAO additions: `upsert(note)`, `softDelete(id, at)`, `restore(id)`, `hardDelete(ids)`, the live
+texts for `purgeBlank()` beside `purgeDeleted()` (both in `BoardRepository`), and the Board's highest
+`stackOrder`, soft-deleted Notes included. Every query a screen reads already filters `deletedAt IS NULL`, so a
 soft-deleted Note disappears from the Board the moment it is marked, and reappears unchanged on
 *Undo*, with the same position and stacking order (ADR-0010's consequence).
 
 ## 7. Deleting, with Undo
 
 - **Delete note** in the editing row soft-deletes the Note being edited and ends the Chain. **Leaving
-  an existing Note empty** soft-deletes it too.
+  an existing Note empty** soft-deletes it too, with the text it had before the edit written back, so
+  *Undo* returns the Note as it was and not the blank the keystrokes saved.
 - **A snackbar, *Note deleted* / *Undo***, is shown in the Board's `Scaffold` and padded above the
   keyboard. *Undo* clears `deletedAt`, and the Note returns in its place and stacking order. It is
   not reopened for editing: the user undid a deletion, not a decision to stop typing.
@@ -363,15 +369,17 @@ already exists.
   Enter on empty does nothing, on a new Note and on an emptied existing one; a tapped Note's Enter
   starts a Chain anchored at it; a new empty Note is dropped with no undo and no write if it never had
   text; an existing Note left empty is soft-deleted with *Undo*; a tap during a Chain leaves the
-  current Note first; a hidden keyboard ends the Chain, and a 300 ms hide-and-show does not if
-  verdict 3 holds. Fails towards losing a Note or keeping a blank one.
+  current Note first; a hidden keyboard ends the Chain. Fails towards losing a Note or keeping a
+  blank one.
 - **`NewlineTransformationTest`** — a lone typed `"\n"` becomes Enter and is not inserted; a paste
   with line breaks becomes one line with spaces and does not chain. Fails towards Notes with line
   breaks that ADR-0008 rules out.
 - **`BoardRepositoryTest`** (instrumented, extended) — upsert inserts and then updates the same row;
   soft delete hides a Note from `observeNotes` and restore brings it back with its position and
-  stacking order; hard delete removes it; the highest `stackOrder` ignores deleted Notes;
-  `purgeBlank` removes live Notes with blank text and keeps every other.
+  stacking order; hard delete removes it; the highest `stackOrder` counts a Note waiting for *Undo*,
+  so a Note placed meanwhile goes above it and the undone one keeps its place (ADR-0010);
+  `purgeBlank` removes live Notes whose text is only whitespace, tab and no-break space included,
+  and keeps every other.
 
 ## Documents this phase amends
 
