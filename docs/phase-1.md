@@ -240,8 +240,7 @@ table, and each row is a unit test (section *Tests*).
 **Enter on an empty Note does nothing**, whether it is a new blank Note or an existing one the user
 has emptied. Either is left by a tap elsewhere, Back or a hidden keyboard, and the table above says
 what then happens to it. The alternative, ending the Chain on a second Enter as list apps do with an
-empty bullet, is a behaviour ADR-0008 does not describe. It is listed under *Owner's call* rather
-than decided here.
+empty bullet, is a behaviour ADR-0008 does not describe; the owner chose *nothing* (*Owner's call*).
 
 **Editing a Note outside a Chain** (a tap on an existing Note) still chains: Enter after editing it
 opens a new Note at `nextChainSlot`, with the Chain anchored at the edited Note. ADR-0008 gives Enter
@@ -406,11 +405,11 @@ already exists.
 
 ## Owner's call
 
-- **Enter on an empty Note: nothing, or end the Chain?** Built as *nothing* for every empty Note, a
-  new blank one or an existing one the user emptied (section 3). Ending the
-  Chain on a second Enter would give a one-key way out that list apps have taught people, but it is a
-  new rule in ADR-0008, and a stray double Enter would close the keyboard mid-run. Recommendation:
-  keep *nothing*, and revisit after the closed test if testers look for a way out.
+- **Enter on an empty Note: nothing, or end the Chain?** Decided 2026-11-12: **nothing**, for every
+  empty Note, a new blank one or an existing one the user emptied (section 3). Ending the Chain on a
+  second Enter would give a one-key way out that list apps have taught people, but it is a new rule
+  in ADR-0008, and a stray double Enter would close the keyboard mid-run. Revisit after the closed
+  test if testers look for a way out.
 
 ## Readings
 
