@@ -13,11 +13,10 @@ Asked of a device: twenty Notes typed in one run on each emulator and keyboard b
 keyboard never hidden between Notes, no window but the Board's at any point, and every Note in the
 database with the text that was typed.
 
-**`PLAN.md`'s paragraph needs two changes.** "Zooms to at least 1× while a Note is typed" (ADR-0008)
-has nothing to act on yet: nothing before phase 2 can set a zoom other than 1, so it moves to phase 2
-with the pinch that makes it reachable. And the readings need an API 26 emulator as well as the two
-named, because how the Chain notices the keyboard going depends on what Compose sees below API 30
-(sections 1 and 5).
+**`PLAN.md`'s paragraph took two changes, both applied.** "Zooms to at least 1× while a Note is
+typed" (ADR-0008) moved to phase 2 with the pinch that makes it reachable, since nothing before then
+can set a zoom other than 1. And the readings gained an API 26 emulator, because how the Chain
+notices the keyboard going depends on what Compose sees below API 30 (sections 1 and 5).
 
 ---
 
@@ -94,9 +93,9 @@ D and E both depend only on C, and can be built in either order.
 ### The question, in the form that can be measured
 
 When Enter commits a Note and the next one opens, **is the soft keyboard ever hidden, even for a
-frame?** Read on `pixel-api36` and `small-api30` with Gboard and with the AOSP keyboard, and on
-`urgent-api26` with whichever of the two its image carries. Ten Enters in a row, with each candidate
-editor below.
+frame?** Read with Gboard on `pixel-api36`, `small-api30` and `urgent-api26`, and with the AOSP
+keyboard on `aosp-api32`, the only image here that carries it. Ten Enters in a row, with each
+candidate editor below.
 
 There are two ways to build the editor, and the question decides between them:
 
@@ -284,8 +283,7 @@ its hide on `urgent-api26` as well as from API 30 (section 1). No height rule is
 a multi-window resize grows the Board's box too, and would end a Chain the user did not end.
 
 The signal is an **edge, never a level**. A Chain with a hardware keyboard, where the soft keyboard
-is never shown, does not end at its first keystroke. If the gate took verdict 3, a hide ends the
-Chain only when no show follows within 300 ms.
+is never shown, does not end at its first keystroke.
 
 **Back while editing** ends the Chain through a `BackHandler`. The first Back usually never reaches
 it, because the keyboard consumes it to hide itself. The hidden-keyboard edge then ends the Chain,
