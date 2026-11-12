@@ -7,11 +7,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/**
- * One text field for the whole Board, moved from Note to Note as the [ChainState] says (phase-1.md
- * section 1, verdict 1). Every event first saves what the field holds, so an Enter that arrives
- * before its last keystroke was reported neither loses that keystroke nor finds the Note empty.
- */
+/** phase-1.md section 4, *the travelling editor*. */
 class TravellingEditor(
     private val write: (NoteWrite) -> Unit,
 ) {
