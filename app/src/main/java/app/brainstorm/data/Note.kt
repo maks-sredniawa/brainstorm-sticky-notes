@@ -33,3 +33,9 @@ data class Note(
     val updatedAt: Instant = createdAt,
     val deletedAt: Instant? = null,
 )
+
+/**
+ * The one test for an empty Note, shared by leaving a Note and by the purge at start. Kotlin's
+ * whitespace counts tab and no-break space, which SQLite's `trim()` does not.
+ */
+fun String.isEmptyNoteText(): Boolean = isBlank()
