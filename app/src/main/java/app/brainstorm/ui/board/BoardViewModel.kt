@@ -45,6 +45,7 @@ data class BoardUiState(
 )
 
 data class NoteInEdit(
+    val id: String,
     val position: BoardPoint,
     val colour: NoteColour,
 )
@@ -95,7 +96,11 @@ class BoardViewModel(
                 viewport = viewportOf(board, pan),
                 editing =
                     edited?.let { note ->
-                        NoteInEdit(note.position, notes.find { it.id == note.id }?.colour ?: NoteColour.DEFAULT)
+                        NoteInEdit(
+                            note.id,
+                            note.position,
+                            notes.find { it.id == note.id }?.colour ?: NoteColour.DEFAULT,
+                        )
                     },
                 showTipAsk = tipAsk && edited == null,
             )
