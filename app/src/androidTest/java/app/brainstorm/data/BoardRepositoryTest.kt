@@ -133,9 +133,9 @@ class BoardRepositoryTest {
             val below = Note(boardId = board.id, text = "below", x = 0f, y = 0f, stackOrder = 4)
             repository.addNotes(listOf(below))
 
-            repository.apply(NoteWrite.Save("new", board.id, 10f, 20f, "I"))
+            repository.carryOut(NoteWrite.Save("new", board.id, 10f, 20f, "I"))
             val inserted = repository.observeNotes(board.id).first().last()
-            repository.apply(NoteWrite.Save("new", board.id, 10f, 20f, "Idea"))
+            repository.carryOut(NoteWrite.Save("new", board.id, 10f, 20f, "Idea"))
             val updated = repository.observeNotes(board.id).first()
 
             assertEquals(
@@ -161,11 +161,11 @@ class BoardRepositoryTest {
             val over = Note(boardId = board.id, text = "over", x = 5f, y = 6f, stackOrder = 2)
             repository.addNotes(listOf(under, over))
 
-            repository.apply(NoteWrite.SoftDelete(under.id))
+            repository.carryOut(NoteWrite.SoftDelete(under.id))
             assertEquals(listOf(over), repository.observeNotes(board.id).first())
             assertEquals(1, repository.observeLiveNoteCount().first())
 
-            repository.apply(NoteWrite.Restore(under.id))
+            repository.carryOut(NoteWrite.Restore(under.id))
             assertEquals(listOf(under, over), repository.observeNotes(board.id).first())
         }
 
@@ -176,8 +176,8 @@ class BoardRepositoryTest {
             val note = Note(boardId = board.id, text = "gone", x = 0f, y = 0f, stackOrder = 0)
             repository.addNotes(listOf(note))
 
-            repository.apply(NoteWrite.HardDelete(note.id))
-            repository.apply(NoteWrite.Restore(note.id))
+            repository.carryOut(NoteWrite.HardDelete(note.id))
+            repository.carryOut(NoteWrite.Restore(note.id))
 
             assertEquals(emptyList<Note>(), repository.observeNotes(board.id).first())
             assertNull(database.noteDao().find(note.id))
@@ -190,9 +190,9 @@ class BoardRepositoryTest {
             val top = Note(boardId = board.id, text = "top", x = 0f, y = 0f, stackOrder = 7)
             repository.addNotes(listOf(Note(boardId = board.id, text = "low", x = 0f, y = 0f, stackOrder = 3), top))
 
-            repository.apply(NoteWrite.SoftDelete(top.id))
-            repository.apply(NoteWrite.Save("new", board.id, 0f, 0f, "new"))
-            repository.apply(NoteWrite.Restore(top.id))
+            repository.carryOut(NoteWrite.SoftDelete(top.id))
+            repository.carryOut(NoteWrite.Save("new", board.id, 0f, 0f, "new"))
+            repository.carryOut(NoteWrite.Restore(top.id))
 
             assertEquals(listOf("low", "top", "new"), repository.observeNotes(board.id).first().map { it.text })
         }

@@ -37,7 +37,7 @@ class BoardRepository(
 
     suspend fun addNotes(added: List<Note>) = notes.insert(added)
 
-    suspend fun apply(write: NoteWrite) {
+    suspend fun carryOut(write: NoteWrite) {
         when (write) {
             is NoteWrite.Save -> save(write)
             is NoteWrite.SoftDelete -> notes.softDelete(write.id, storedNow())
