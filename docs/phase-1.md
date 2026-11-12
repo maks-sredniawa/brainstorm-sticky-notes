@@ -438,8 +438,11 @@ already exists.
 - **A Chain does not survive a process death**, only its text (section 6). The restart also resets
   the pan, so the Note may be off screen until phase 2's pan (R4).
 - **A landscape phone too short for a Note above the keyboard** (`small-api30`: a 48 px Board with
-  Gboard up). The typed Note's bottom stays above the keyboard and its top goes under the app bar.
-  Room for it would mean hiding the app bar while typing, an ADR-0008 conversation (R2).
+  Gboard up). There the Note being typed cannot be seen at all: only a sliver of its edge shows
+  between the app bar and Gboard, so the user types blind (`small-api30/r10-4-landscape-rot03.png`).
+  On the taller `pixel-api36` and `urgent-api26` the Note's bottom stays above the keyboard and its
+  top goes under the app bar. Room for it would mean hiding the app bar while typing, an ADR-0008
+  conversation (R2) and the owner's call below.
 - **Undo is one deep** (section 7).
 - **The Colour stand-ins** from phase 0 stay until phase 2.
 - **The selection toolbar is a separate window.** Long-pressing text in the editor opens the
@@ -453,6 +456,10 @@ already exists.
   second Enter would give a one-key way out that list apps have taught people, but it is a new rule
   in ADR-0008, and a stray double Enter would close the keyboard mid-run. Revisit after the closed
   test if testers look for a way out.
+- **Hide the app bar while typing on a short window?** Open. A design review (Fable) recommends
+  hiding it while a Note is edited when the window is under 480 dp tall, which is what would make
+  the typed Note visible on `small-api30` in landscape (*Known gaps*). It changes ADR-0008's screen,
+  so it waits on the owner.
 
 ## Readings
 
