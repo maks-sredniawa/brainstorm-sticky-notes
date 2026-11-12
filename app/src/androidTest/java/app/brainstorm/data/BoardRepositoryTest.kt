@@ -20,12 +20,13 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
 import java.time.Instant
+import java.util.UUID
 
 @RunWith(AndroidJUnit4::class)
 class BoardRepositoryTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
-    private val preferencesFile = File(context.cacheDir, "board-repository-test.preferences_pb")
+    private val preferencesFile = File(context.cacheDir, "board-repository-test-${UUID.randomUUID()}.preferences_pb")
     private lateinit var database: AppDatabase
     private lateinit var preferences: AppPreferences
     private lateinit var repository: BoardRepository
