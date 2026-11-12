@@ -73,7 +73,7 @@ Each checkpoint leaves the app building, testing and linting clean, with English
 
 | | Checkpoint | Merges | Depends on |
 | --- | --- | --- | --- |
-| **A** | **The gate: does the keyboard stay up from one Note to the next?** | no commit beyond the debug probe; the verdict is a reading | — |
+| **A** | **The gate: does the keyboard stay up from one Note to the next?** | the debug probe, and the `fix:` that moves `adjustResize` onto the activity (section 1); the verdict is a reading | — |
 | **B** | **Placement and the Chain's rules**: the pure Slot functions, the Chain state machine, the DAO writes, with their tests | `feat:` | A |
 | **C** | **The Chain on the Board**: tap, type, Enter, Back, a hidden keyboard, every keystroke saved, the auto-pan | `feat:` | B |
 | **D** | **`+` and the empty-state hint** | `feat:` | C |
@@ -111,7 +111,7 @@ is whether replacing its whole text makes a keyboard restart its input, and whet
 as a hide and a show.
 
 **A second question, on `urgent-api26`: does Compose see the keyboard below API 30?** The probe logs
-`isVisible(ime())` and the keyboard's bottom inset at each show and hide there. The answer picks
+`WindowInsets.isImeVisible` and the keyboard's bottom inset at each show and hide there. The answer picks
 section 5's signal below API 30, and is recorded with the verdict.
 
 ### The apparatus
@@ -126,8 +126,8 @@ probe stays after the gate, because readings R1 and R3 use it.
 
 Read with `adb logcat -s ImeProbe`, ten rounds of `adb shell input text` and a tap on the keyboard's
 own action key (`adb shell input tap` at the key, located from a screenshot of each keyboard on each
-emulator and named in the reading), and `adb shell screenrecord` as a cross-check for a hide the
-callback misses. The action key is what a user presses, and it reaches the editor as a keyboard
+emulator and named in the reading), and `adb shell screenrecord` as a cross-check for a hide that
+never reaches Compose's insets. The action key is what a user presses, and it reaches the editor as a keyboard
 action, the path whose focus and restart behaviour the verdict is about. `adb shell input keyevent
 KEYCODE_ENTER` is a hardware key that arrives as a typed newline and exercises only the newline
 fallback (section 4), so it is read as a cell of its own (R9), never in place of the action key.
@@ -151,25 +151,31 @@ ADR-0008's consequences will want to know.
 ### The verdict, taken 2026-11-12
 
 **Verdict 1: the travelling editor showed no hide in any cell, and C is built on it.** Every cell
-was ten rounds of `input text` and a tap on the keyboard's action key, read from `ImeProbe`. A hide
-counts as any `visible=false`, `ime.bottom=0` or animation target of 0 after the keyboard first
-showed.
+was ten rounds of `input text` and a tap on the keyboard's action key, read from `ImeProbe`, except
+the `urgent-api26` cells before the manifest fix: there the probe logged nothing after `chain start`,
+and the `screenrecord` frames were the reading. A hide counts as any `visible=false`, `ime.bottom=0`
+or animation target of 0 after the keyboard first showed, or a frame without the keyboard.
 
 | Emulator | Keyboard | Travelling editor | Field per Note |
 | --- | --- | --- | --- |
 | `pixel-api36` | Gboard | no hide, 10 Enters (two runs) | **hid once**: after Enter 3 the keyboard closed for 4.4 s and the next four Notes ran together; a second run had no hide |
 | `small-api30` | Gboard | no hide, 10 Enters | no hide, 10 Enters |
 | `urgent-api26` | Gboard | no hide, 10 Enters (with and without the manifest fix) | no hide, 10 Enters (with and without the fix) |
+| `aosp-api32` | AOSP | no hide, 10 Enters (two runs) | no hide, 10 Enters (two runs) |
 
-- **No image carries the AOSP keyboard.** All three, `urgent-api26`'s `google_apis` image included,
-  list only Gboard and Google's voice input under `ime list -s`, so no AOSP cell was read. A
-  keyboard that restarts its input on a cleared field is still possible on a phone with another
-  keyboard, which no emulator here can show.
-- **Gboard shows its Next key (→|)** for the multi-line field asked for `ImeAction.Next`, on all
-  three API levels, and the tap reaches the editor as a keyboard action: no `newline fallback` line
-  in any action-key cell.
-- **A hardware Enter takes the newline fallback** on all three, chains, and leaves the keyboard up
-  (3 rounds per emulator; R9's ten rounds come with C).
+- **The AOSP keyboard was read on `aosp-api32`, an AVD made for this reading.** The images of the
+  other three, `urgent-api26`'s `google_apis` included, list only Gboard and Google's voice input
+  under `ime list -s`. The SDK's `system-images;android-32;default;x86_64` image (Android 12L,
+  1080 × 2340) carries the AOSP keyboard: `ime list -s` lists only
+  `com.android.inputmethod.latin/.LatinIME`, and the probe logged it as the keyboard. In all four
+  runs the keyboard rose once (`animation source=0 target=912`, `visible=true`, `ime.bottom` 912)
+  and nothing moved through the ten Enters. A keyboard that restarts its input on a cleared field is
+  still possible on a phone with a third-party or vendor keyboard, which no emulator here can show.
+- **The action key** for the multi-line field asked for `ImeAction.Next`: Gboard shows its Next key
+  (→|) on API 36, 30 and 26, and the AOSP keyboard a teal round key with a `>` chevron. Either tap
+  reaches the editor as a keyboard action: no `newline fallback` line in any action-key cell.
+- **A hardware Enter takes the newline fallback** on all four, chains, and leaves the keyboard up
+  (3 rounds per emulator, the travelling editor on `aosp-api32`; R9's ten rounds come with C).
 - **The second question: below API 30 Compose saw nothing, because of a phase 0 defect.** On
   `urgent-api26` the keyboard opened with no `visible`, inset, animation or Board size change in the
   log, and the window panned the top app bar off the screen. `windowSoftInputMode="adjustResize"`
@@ -416,7 +422,7 @@ names the emulator on every command.
 
 | # | Reading | Command | Result |
 | --- | --- | --- | --- |
-| R1 | Twenty Notes in one run, keyboard never hidden: `pixel-api36` and `small-api30` × Gboard and AOSP, and `urgent-api26` | `adb shell input tap` on the Board, then twenty rounds of `input text` and `input tap` on the keyboard's action key (located per keyboard from a screenshot, section 1); `adb logcat -s ImeProbe`; then pull `brainstorm.db` with `-wal` and count the rows | *(per cell: hides seen, rows written, texts as typed)* |
+| R1 | Twenty Notes in one run, keyboard never hidden: `pixel-api36`, `small-api30` and `urgent-api26` × Gboard, and `aosp-api32` × AOSP (section 1: the only image here that carries it) | `adb shell input tap` on the Board, then twenty rounds of `input text` and `input tap` on the keyboard's action key (located per keyboard from a screenshot, section 1); `adb logcat -s ImeProbe`; then pull `brainstorm.db` with `-wal` and count the rows | *(per cell: hides seen, rows written, texts as typed)* |
 | R2 | The Note being typed is never under the keyboard | after each Enter: the editor's bounds from `uiautomator dump` against the keyboard's frame from `dumpsys window windows` | *(…)* |
 | R3 | Hiding the keyboard ends the Chain, by Back and by the keyboard's hide key, on API 36 and on API 26 | `input keyevent KEYCODE_BACK` mid-Chain; then a new Chain ended with the hide key; `ImeProbe`, then `uiautomator dump` shows no focused field, and an empty Note left behind has no row | *(…)* |
 | R4 | A process death mid-Chain keeps the text, and leaves no blank Note | type a Note, then `adb shell 'run-as <pkg> kill -9 $(pidof <pkg>)'`, start the app, pull the database with `-wal`; again after clearing a new Note and after clearing an existing one, without leaving it: no live row with blank text | *(…)* |
