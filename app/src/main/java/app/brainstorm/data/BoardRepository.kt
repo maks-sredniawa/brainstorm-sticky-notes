@@ -75,6 +75,7 @@ class BoardRepository(
         database.withTransaction {
             notes
                 .liveTexts()
+                // SQLite trim() keeps tabs and NBSP: phase-1.md section 6
                 .filter { it.text.isEmptyNoteText() }
                 .map { it.id }
                 .chunked(SQLITE_VARIABLE_LIMIT)
