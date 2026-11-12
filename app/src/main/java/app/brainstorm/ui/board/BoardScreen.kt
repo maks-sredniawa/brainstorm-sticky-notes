@@ -74,6 +74,7 @@ fun BoardScreen(
                     .clipToBounds()
                     .background(MaterialTheme.colorScheme.surfaceContainerLow),
         ) {
+            ImeProbe(Modifier.matchParentSize())
             if (board != null) {
                 val viewport = BoardViewport(board.panX, board.panY, board.zoom)
                 for (note in state.notes) {
