@@ -148,7 +148,10 @@ class MainApplication : Application() {
      * the gate above is the only thing standing in front of all of it.
      */
     private fun onDatabaseUsable() {
-        applicationScope.launch { container.boards.purgeDeleted() }
+        applicationScope.launch {
+            container.boards.purgeDeleted()
+            container.boards.purgeBlank()
+        }
         settleTipsOnEveryForeground()
     }
 

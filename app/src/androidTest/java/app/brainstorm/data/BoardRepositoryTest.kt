@@ -15,6 +15,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -122,5 +124,96 @@ class BoardRepositoryTest {
             repository.addNotes(listOf(top, bottom))
 
             assertEquals(listOf(bottom, top), repository.observeNotes(board.id).first())
+        }
+
+    @Test
+    fun aSaveInsertsANewNoteOnTopAndLaterSavesUpdateTheSameRow() =
+        runBlocking {
+            val board = repository.boardToOpen()
+            val below = Note(boardId = board.id, text = "below", x = 0f, y = 0f, stackOrder = 4)
+            repository.addNotes(listOf(below))
+
+            repository.apply(NoteWrite.Save("new", board.id, 10f, 20f, "I"))
+            val inserted = repository.observeNotes(board.id).first().last()
+            repository.apply(NoteWrite.Save("new", board.id, 10f, 20f, "Idea"))
+            val updated = repository.observeNotes(board.id).first()
+
+            assertEquals(
+                Note(
+                    id = "new",
+                    boardId = board.id,
+                    text = "I",
+                    x = 10f,
+                    y = 20f,
+                    stackOrder = 5,
+                    createdAt = inserted.createdAt,
+                ),
+                inserted,
+            )
+            assertEquals(listOf(below, inserted.copy(text = "Idea", updatedAt = updated.last().updatedAt)), updated)
+        }
+
+    @Test
+    fun softDeleteHidesANoteAndRestoreBringsItBackInPlace() =
+        runBlocking {
+            val board = repository.boardToOpen()
+            val under = Note(boardId = board.id, text = "under", x = 5f, y = 6f, stackOrder = 1)
+            val over = Note(boardId = board.id, text = "over", x = 5f, y = 6f, stackOrder = 2)
+            repository.addNotes(listOf(under, over))
+
+            repository.apply(NoteWrite.SoftDelete(under.id))
+            assertEquals(listOf(over), repository.observeNotes(board.id).first())
+            assertEquals(1, repository.observeLiveNoteCount().first())
+
+            repository.apply(NoteWrite.Restore(under.id))
+            assertEquals(listOf(under, over), repository.observeNotes(board.id).first())
+        }
+
+    @Test
+    fun hardDeleteRemovesTheRow() =
+        runBlocking {
+            val board = repository.boardToOpen()
+            val note = Note(boardId = board.id, text = "gone", x = 0f, y = 0f, stackOrder = 0)
+            repository.addNotes(listOf(note))
+
+            repository.apply(NoteWrite.HardDelete(note.id))
+            repository.apply(NoteWrite.Restore(note.id))
+
+            assertEquals(emptyList<Note>(), repository.observeNotes(board.id).first())
+            assertNull(database.noteDao().find(note.id))
+        }
+
+    @Test
+    fun aNotePlacedWhileAnotherWaitsForUndoGoesAboveIt() =
+        runBlocking {
+            val board = repository.boardToOpen()
+            val top = Note(boardId = board.id, text = "top", x = 0f, y = 0f, stackOrder = 7)
+            repository.addNotes(listOf(Note(boardId = board.id, text = "low", x = 0f, y = 0f, stackOrder = 3), top))
+
+            repository.apply(NoteWrite.SoftDelete(top.id))
+            repository.apply(NoteWrite.Save("new", board.id, 0f, 0f, "new"))
+            repository.apply(NoteWrite.Restore(top.id))
+
+            assertEquals(listOf("low", "top", "new"), repository.observeNotes(board.id).first().map { it.text })
+        }
+
+    @Test
+    fun purgeBlankRemovesLiveNotesWithOnlyWhitespaceAndKeepsEveryOther() =
+        runBlocking {
+            val board = repository.boardToOpen()
+            val blanks = listOf("", " ", "\t", "\u00A0", " \n\t\u00A0 ")
+            val kept = Note(boardId = board.id, text = " a ", x = 0f, y = 0f, stackOrder = 0)
+            val waitingForUndo =
+                Note(boardId = board.id, text = "", x = 0f, y = 0f, stackOrder = 1, deletedAt = Instant.now())
+            repository.addNotes(
+                blanks.mapIndexed { index, text ->
+                    Note(boardId = board.id, text = text, x = 0f, y = 0f, stackOrder = 2L + index)
+                } + kept + waitingForUndo,
+            )
+
+            repository.purgeBlank()
+
+            assertEquals(listOf(kept), repository.observeNotes(board.id).first())
+            assertNotNull(database.noteDao().find(waitingForUndo.id))
         }
 }
