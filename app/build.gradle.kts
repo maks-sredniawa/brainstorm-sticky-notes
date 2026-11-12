@@ -187,6 +187,10 @@ tasks.withType<Test>().configureEach {
         .dir(layout.projectDirectory.dir("src/main/res"))
         .withPropertyName("resourcesReadByUnitTests")
         .withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs
+        .file(layout.projectDirectory.file("src/main/AndroidManifest.xml"))
+        .withPropertyName("manifestReadByUnitTests")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
     // `translations/` holds drafts staged outside `res/` so their existence does not ship them, and
     // TranslationTest holds a draft to the same rules as a shipped language. Registered as a **file
     // tree** rather than a directory because it is legitimately absent whenever nothing is staged —
