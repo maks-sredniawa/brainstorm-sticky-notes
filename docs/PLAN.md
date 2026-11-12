@@ -143,9 +143,8 @@ upload.
 
 The one mechanism the app exists for, on one Board, and nothing else. ADR-0008's "zoom to at least
 1× while typing" moves to phase 2, the first phase that can set a zoom other than 1. Readings: a run
-of twenty Notes typed with Enter on `pixel-api36` and `small-api30`, on Gboard and on the AOSP
-keyboard, and on `urgent-api26`, where the gate first reads whether Compose sees the keyboard below
-API 30; the typed Note never under the keyboard; hiding the keyboard, by the first Back or the
+of twenty Notes typed with Enter on `pixel-api36`, `small-api30` and `urgent-api26` on Gboard, and
+on `aosp-api32` on the AOSP keyboard; the typed Note never under the keyboard; hiding the keyboard, by the first Back or the
 keyboard's own hide key, ends the Chain like Back; process death mid-Chain keeps the text and leaves
 no blank Note; a kill during the undo window leaves no deleted Note after the next start; a rotation
 keeps the text and an open undo window; no window but the Board's appears at any point
