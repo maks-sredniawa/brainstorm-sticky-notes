@@ -124,3 +124,17 @@ The first release.
 ```
 Pierwsze wydanie.
 ```
+
+### 0.2.0 — opens on a Board
+
+**English** — 63/500:
+
+```
+Brainstorm now opens straight on a board, ready for your notes.
+```
+
+**Polish** — 70/500:
+
+```
+Brainstorm otwiera się teraz od razu na tablicy, gotowej na karteczki.
+```
