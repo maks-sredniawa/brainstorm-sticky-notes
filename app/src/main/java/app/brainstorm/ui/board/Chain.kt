@@ -132,7 +132,6 @@ data class ChainState(
         return ChainStep(copy(editing = opened, chain = current.copy(slot = next)), emptyList())
     }
 
-    /** Ends any edit; the Chain ends with it. */
     private fun leave(): ChainStep {
         val note = editing ?: return unchanged()
         val left = copy(editing = null, chain = null)
