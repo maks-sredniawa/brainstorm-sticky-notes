@@ -36,7 +36,6 @@ import app.brainstorm.data.Note
 import app.brainstorm.theme.Spacing
 import app.brainstorm.ui.appViewModelExtras
 
-private val NOTE_WIDTH = 160.dp
 private val NOTE_MAX_HEIGHT = 240.dp
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -114,7 +113,7 @@ private fun NoteCard(
                     scaleX = viewport.zoom
                     scaleY = viewport.zoom
                     transformOrigin = TransformOrigin(0f, 0f)
-                }.width(NOTE_WIDTH)
+                }.width(NOTE_WIDTH.dp)
                 .heightIn(max = NOTE_MAX_HEIGHT),
     ) {
         Text(
