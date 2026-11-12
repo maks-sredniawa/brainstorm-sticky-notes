@@ -27,6 +27,7 @@
     <string name="board_tip_ask_body">If it is useful to you, you can leave the developer a tip. It unlocks nothing, and the app will not ask again.</string>
     <string name="board_tip_ask_accept">Leave a tip</string>
     <string name="board_tip_ask_decline">No thanks</string>
+    <string name="note_text">Note text</string>
 
     <!-- Common actions -->
     <string name="action_back">Back</string>

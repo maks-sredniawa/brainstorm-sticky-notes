@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.preferencesDataStore
 import app.brainstorm.data.AppPreferences
 import app.brainstorm.data.BoardRepository
+import app.brainstorm.data.NoteWriter
 import app.brainstorm.data.buildAppDatabase
 import app.brainstorm.tip.TipJar
 import kotlinx.coroutines.CoroutineScope
@@ -42,7 +43,7 @@ internal val Context.preferencesStore: DataStore<Preferences> by preferencesData
 class AppContainer(
     context: Context,
     val preferences: AppPreferences,
-    @Suppress("unused") private val applicationScope: CoroutineScope,
+    private val applicationScope: CoroutineScope,
 ) {
     private val appContext = context.applicationContext
 
@@ -54,6 +55,8 @@ class AppContainer(
     private val database by lazy { buildAppDatabase(appContext) }
 
     val boards by lazy { BoardRepository(database, preferences) }
+
+    val noteWriter by lazy { NoteWriter(applicationScope, boards::carryOut) }
 
     /**
      * The tip (ADR-0007). Here rather than in a `ViewModel` because a purchase can finish after the
