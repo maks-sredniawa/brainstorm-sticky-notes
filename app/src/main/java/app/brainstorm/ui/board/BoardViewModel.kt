@@ -1,5 +1,7 @@
 package app.brainstorm.ui.board
 
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
@@ -11,8 +13,12 @@ import app.brainstorm.data.AppPreferences
 import app.brainstorm.data.Board
 import app.brainstorm.data.BoardRepository
 import app.brainstorm.data.Note
+import app.brainstorm.data.NoteColour
+import app.brainstorm.data.NoteWriter
+import app.brainstorm.theme.Spacing
 import app.brainstorm.tip.TipJar
 import app.brainstorm.tip.tipAskDue
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -25,10 +31,22 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.Instant
 
+private fun viewportOf(
+    board: Board?,
+    pan: BoardPoint?,
+) = BoardViewport(pan?.x ?: board?.panX ?: 0f, pan?.y ?: board?.panY ?: 0f, board?.zoom ?: 1f)
+
 data class BoardUiState(
     val board: Board? = null,
     val notes: List<Note> = emptyList(),
+    val viewport: BoardViewport = BoardViewport(0f, 0f, 1f),
+    val editing: NoteInEdit? = null,
     val showTipAsk: Boolean = false,
+)
+
+data class NoteInEdit(
+    val position: BoardPoint,
+    val colour: NoteColour,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -37,37 +55,126 @@ class BoardViewModel(
     private val preferences: AppPreferences,
     private val tipJar: TipJar,
     private val installedAt: Instant,
+    noteWriter: NoteWriter,
 ) : ViewModel() {
     private val openBoardId = MutableStateFlow<String?>(null)
+    private val editor = TravellingEditor(noteWriter::send)
+    val editorText: TextFieldState get() = editor.field
+
+    private val board =
+        openBoardId
+            .filterNotNull()
+            .flatMapLatest(repository::observeBoard)
+            .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    private val notes =
+        openBoardId
+            .filterNotNull()
+            .flatMapLatest(repository::observeNotes)
+            .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    // In memory only: phase-1.md, "What is in, and what is deliberately not".
+    private val pan = MutableStateFlow<BoardPoint?>(null)
+    private var boardSize: BoardSize? = null
+    private var editorHeight: Float? = null
+    private val measuredHeights = mutableMapOf<String, Float>()
 
     private val tipAskDueNow =
         combine(preferences.tipAsked, repository.observeLiveNoteCount()) { asked, notes ->
             tipAskDue(asked, notes, installedAt, Instant.now())
         }
 
+    // Nothing is asked for that Play will not sell.
+    private val tipAskAnswerable = combine(tipAskDueNow, tipJar.offers) { due, offers -> due && offers.isNotEmpty() }
+
     val state: StateFlow<BoardUiState> =
-        openBoardId
-            .filterNotNull()
-            .flatMapLatest { id ->
-                combine(
-                    repository.observeBoard(id),
-                    repository.observeNotes(id),
-                    tipAskDueNow,
-                    tipJar.offers,
-                ) { board, notes, tipDue, offers ->
-                    // Nothing is asked for that Play will not sell.
-                    BoardUiState(board, notes, showTipAsk = tipDue && offers.isNotEmpty())
-                }
-            }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), BoardUiState())
+        combine(board, notes, editor.state, pan, tipAskAnswerable) { board, notes, chain, pan, tipAsk ->
+            val edited = chain.editing
+            BoardUiState(
+                board = board,
+                notes = notes.filter { it.id != edited?.id },
+                viewport = viewportOf(board, pan),
+                editing =
+                    edited?.let { note ->
+                        NoteInEdit(note.position, notes.find { it.id == note.id }?.colour ?: NoteColour.DEFAULT)
+                    },
+                showTipAsk = tipAsk && edited == null,
+            )
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), BoardUiState())
 
     init {
         viewModelScope.launch { openBoardId.value = repository.boardToOpen().id }
         // Prices are fetched only once the ask could be shown; settling tips binds Play anyway.
         viewModelScope.launch { if (tipAskDueNow.first()) tipJar.refresh() }
+        viewModelScope.launch { snapshotFlow { editor.field.text.toString() }.collect { editor.saveTyped() } }
     }
 
     fun answerTipAsk() {
         viewModelScope.launch { preferences.markTipAsked() }
+    }
+
+    fun tapOnBoard(point: BoardPoint) {
+        val boardId = board.value?.id ?: return
+        carry(ChainEvent.TapOnBoard(boardId, point, visibleRight()))
+    }
+
+    fun enter() = carry(ChainEvent.Enter(occupied(), visibleRight()))
+
+    /** Posted, never immediate: the newline fallback reports from inside the field's edit. */
+    fun enterTyped() {
+        viewModelScope.launch(Dispatchers.Main) { enter() }
+    }
+
+    fun back() = carry(ChainEvent.Back)
+
+    fun keyboardHidden() = carry(ChainEvent.KeyboardHidden)
+
+    fun boardResized(size: BoardSize) {
+        boardSize = size
+        panToEdited()
+    }
+
+    fun noteMeasured(
+        id: String,
+        height: Float,
+    ) {
+        measuredHeights[id] = height
+    }
+
+    fun editorMeasured(height: Float) {
+        editorHeight = height
+        editor.state.value.editing
+            ?.let { measuredHeights[it.id] = height }
+        panToEdited()
+    }
+
+    private fun carry(event: ChainEvent) {
+        editor.carry(event)
+        panToEdited()
+    }
+
+    private fun viewport() = viewportOf(board.value, pan.value)
+
+    private fun visibleRight(): Float {
+        val viewport = viewport()
+        return viewport.panX + (boardSize?.width ?: 0f) / viewport.zoom
+    }
+
+    private fun editedRect(note: EditedNote): BoardRect {
+        val (x, y) = note.position
+        return BoardRect(x, y, x + NOTE_WIDTH, y + (editorHeight ?: SLOT_HEIGHT))
+    }
+
+    private fun occupied(): List<BoardRect> {
+        val edited = editor.state.value.editing
+        val others = notes.value.filter { it.id != edited?.id }.map { noteRect(it, measuredHeights) }
+        return others + listOfNotNull(edited?.let(::editedRect))
+    }
+
+    private fun panToEdited() {
+        val edited = editor.state.value.editing ?: return
+        val size = boardSize ?: return
+        val shown = viewport().panToShow(editedRect(edited), size, Spacing.base.value)
+        pan.value = BoardPoint(shown.panX, shown.panY)
     }
 
     companion object {
@@ -80,6 +187,7 @@ class BoardViewModel(
                         app.container.preferences,
                         app.container.tipJar,
                         app.container.installedAt,
+                        app.container.noteWriter,
                     )
                 }
             }
