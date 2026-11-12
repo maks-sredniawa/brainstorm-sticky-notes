@@ -16,22 +16,20 @@ database with the text that was typed.
 **`PLAN.md`'s paragraph needs two changes.** "Zooms to at least 1× while a Note is typed" (ADR-0008)
 has nothing to act on yet: nothing before phase 2 can set a zoom other than 1, so it moves to phase 2
 with the pinch that makes it reachable. And the readings need an API 26 emulator as well as the two
-named, because whether Compose sees the keyboard as an inset below API 30 has not been read on a
-device (section 1), and how the Chain notices the keyboard going depends on it (section 5).
+named, because how the Chain notices the keyboard going depends on what Compose sees below API 30
+(sections 1 and 5).
 
 ---
 
 ## 0. What this phase inherits
 
-- **A window that pads itself for the keyboard, differently on each side of API 30.** `MainActivity`
-  sets `decorFitsSystemWindows = false` and, from API 30, `SOFT_INPUT_ADJUST_NOTHING`.
-  `Modifier.imePadding()` in `Navigation.kt` shrinks the content above the keyboard. Below API 30 the
-  manifest's `adjustResize` stays in force. `MainActivity`'s comment says that is because
-  `WindowInsets.ime` is not reported there, but androidx.core's `WindowInsetsCompat` is written to
-  report the keyboard as an inset from API 21 when the window does not fit system windows. Neither has
-  been read on a device, so the gate reads it on `urgent-api26` (section 1), and C corrects the comment
-  if the reading contradicts it. **Either way the Board's box already ends at the top of the
-  keyboard**, so "above the keyboard" means "inside the Board's box", on every supported version.
+- **A window that pads itself for the keyboard.** `MainActivity` sets `decorFitsSystemWindows = false`
+  and, from API 30, `SOFT_INPUT_ADJUST_NOTHING`. `Modifier.imePadding()` in `Navigation.kt` shrinks
+  the content above the keyboard. Below API 30 the activity's `adjustResize` is what makes the
+  keyboard arrive as an inset. Phase 0 had that attribute on `<application>`, where Android ignores
+  it, so below API 30 the window panned and Compose never saw the keyboard. The gate found and fixed
+  it (section 1). **The Board's box now ends at the top of the keyboard on every supported version**,
+  so "above the keyboard" means "inside the Board's box".
 - **Schema 1 with every column this phase writes**: a Note's text, position, stacking order and
   `deletedAt`. No migration.
 - **The purge at start (phase 0, R6)**, which already removes a soft-deleted row that missed its undo
@@ -118,13 +116,13 @@ section 5's signal below API 30, and is recorded with the verdict.
 
 ### The apparatus
 
-`app/src/debug/…/ui/board/ImeProbe.kt` logs to logcat under the tag `ImeProbe`, on every API: each
-keyboard inset animation (start and end), the final `isVisible(ime())` and the keyboard's bottom
-inset, and every change of the Board box's height. It uses `ViewCompat.setWindowInsetsAnimationCallback`,
-which androidx.core backports below API 30; whether the backport fires on `urgent-api26` is part of
-the reading, and the box-height lines are the cross-check when it does not. `app/src/release/` has
-the no-op half (`CLAUDE.md`: developer-only surface lives in `debug/`). The probe stays after the
-gate, because readings R1 and R3 use it.
+`app/src/debug/…/ui/board/ImeProbe.kt` logs to logcat under the tag `ImeProbe`, on every API, what
+Compose itself sees: `WindowInsets.isImeVisible`, the keyboard's bottom inset, the inset animation's
+source and target, and every change of the Board box's size. It reads Compose's insets rather than
+setting its own `ViewCompat.setWindowInsetsAnimationCallback`, because Compose registers that
+callback on the same view and a second one would replace it and break `imePadding()`.
+`app/src/release/` has the no-op half (`CLAUDE.md`: developer-only surface lives in `debug/`). The
+probe stays after the gate, because readings R1 and R3 use it.
 
 Read with `adb logcat -s ImeProbe`, ten rounds of `adb shell input text` and a tap on the keyboard's
 own action key (`adb shell input tap` at the key, located from a screenshot of each keyboard on each
@@ -150,9 +148,38 @@ field asked for `ImeAction.Next`. That decides nothing, because the newline fall
 carries the Chain on a keyboard that shows plain Enter. It is still the first thing a reader of
 ADR-0008's consequences will want to know.
 
-### The verdict, taken *(date)*
+### The verdict, taken 2026-11-12
 
-*(Which one, the reading behind it, and anything neither verdict anticipated.)*
+**Verdict 1: the travelling editor showed no hide in any cell, and C is built on it.** Every cell
+was ten rounds of `input text` and a tap on the keyboard's action key, read from `ImeProbe`. A hide
+counts as any `visible=false`, `ime.bottom=0` or animation target of 0 after the keyboard first
+showed.
+
+| Emulator | Keyboard | Travelling editor | Field per Note |
+| --- | --- | --- | --- |
+| `pixel-api36` | Gboard | no hide, 10 Enters (two runs) | **hid once**: after Enter 3 the keyboard closed for 4.4 s and the next four Notes ran together; a second run had no hide |
+| `small-api30` | Gboard | no hide, 10 Enters | no hide, 10 Enters |
+| `urgent-api26` | Gboard | no hide, 10 Enters (with and without the manifest fix) | no hide, 10 Enters (with and without the fix) |
+
+- **No image carries the AOSP keyboard.** All three, `urgent-api26`'s `google_apis` image included,
+  list only Gboard and Google's voice input under `ime list -s`, so no AOSP cell was read. A
+  keyboard that restarts its input on a cleared field is still possible on a phone with another
+  keyboard, which no emulator here can show.
+- **Gboard shows its Next key (→|)** for the multi-line field asked for `ImeAction.Next`, on all
+  three API levels, and the tap reaches the editor as a keyboard action: no `newline fallback` line
+  in any action-key cell.
+- **A hardware Enter takes the newline fallback** on all three, chains, and leaves the keyboard up
+  (3 rounds per emulator; R9's ten rounds come with C).
+- **The second question: below API 30 Compose saw nothing, because of a phase 0 defect.** On
+  `urgent-api26` the keyboard opened with no `visible`, inset, animation or Board size change in the
+  log, and the window panned the top app bar off the screen. `windowSoftInputMode="adjustResize"`
+  sat on `<application>`, where Android does not read it, so no API level ever had `adjustResize`.
+  Moved to `<activity>`, the same emulator logs `animation source=0 target=867`, `ime.bottom=867`,
+  `visible=true` and a Board of 822 px instead of 1563 on the show, all back to 0, `false` and
+  1563 on Back, and the app bar stays put. `isImeVisible` is therefore the signal on every
+  supported version (section 5).
+- **Spike:** the two candidates are on the unmerged branch `spike/phase-1-gate`, picked by
+  `--es editor travel|field`; the logs and recordings were not kept beyond the session.
 
 ## 2. Slots and placement
 
@@ -247,12 +274,9 @@ overshoot. ADR-0008's consequence asks for "steady rather than jumpy", and centr
 Board on every Enter. The pan is held in the ViewModel, in memory only (section *What is in*).
 
 **The keyboard being hidden ends the Chain**, read as `WindowInsets.isImeVisible` going from true to
-false. From API 30 the inset is reported (`MainActivity`). Below API 30 the same signal is used if
-the gate's second question (section 1) finds it reported on `urgent-api26`. If it does not, C does
-not start on a guess: the verdict names a below-30 signal from what the probe logged, and this
-section is amended with it. A height rule, such as the Board's box growing back by some fraction, is
-not that fallback as it stands: a rotation or a multi-window resize grows the box too, and would end
-a Chain the user did not end.
+false, on every supported version: the gate read it going true on the keyboard's show and false on
+its hide on `urgent-api26` as well as from API 30 (section 1). No height rule is used. A rotation or
+a multi-window resize grows the Board's box too, and would end a Chain the user did not end.
 
 The signal is an **edge, never a level**. A Chain with a hardware keyboard, where the soft keyboard
 is never shown, does not end at its first keystroke. If the gate took verdict 3, a hide ends the
