@@ -125,16 +125,16 @@ The first release.
 Pierwsze wydanie.
 ```
 
-### 0.2.0 — opens on a Board, in its own colours
+### 0.2.0 — the Chain: tap, type, Enter
 
-**English** — 117/500:
-
-```
-Brainstorm now opens straight on a board, ready for your notes, in new indigo and amber colours with a matching icon.
-```
-
-**Polish** — 128/500:
+**English** — 315/500:
 
 ```
-Brainstorm otwiera się teraz od razu na tablicy, gotowej na karteczki, w nowych kolorach indygo i bursztynu, z dopasowaną ikoną.
+Tap the board and type: your note appears right where you tapped. Press Enter and the next one opens beside it with the keyboard still up, so a run of ideas is just typing and Enter. Every word is saved as you type. Brainstorm also opens straight on your board, in new indigo and amber colours with a matching icon.
+```
+
+**Polish** — 341/500:
+
+```
+Dotknij tablicy i pisz: karteczka pojawia się dokładnie w miejscu dotknięcia. Naciśnij Enter, a obok otworzy się następna, z klawiaturą wciąż na ekranie, więc seria pomysłów to tylko pisanie i Enter. Każde słowo zapisuje się na bieżąco. Brainstorm otwiera się też od razu na tablicy, w nowych kolorach indygo i bursztynu, z dopasowaną ikoną.
 ```
