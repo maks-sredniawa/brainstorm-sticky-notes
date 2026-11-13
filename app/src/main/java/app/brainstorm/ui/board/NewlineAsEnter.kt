@@ -5,10 +5,7 @@ import androidx.compose.foundation.text.input.TextFieldBuffer
 
 private val LINE_BREAKS = Regex("[\r\n]+")
 
-/**
- * The newline fallback (phase-1.md section 4). [onEnterTyped] runs inside the field's own edit, so it
- * may only record the Enter: raising it there would clear the field mid-edit.
- */
+/** The newline fallback: phase-1.md section 4, which says why [onEnterTyped] may only record the Enter. */
 class NewlineAsEnter(
     private val onEnterTyped: () -> Unit,
 ) : InputTransformation {
