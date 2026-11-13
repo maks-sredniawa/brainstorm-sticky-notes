@@ -1,6 +1,7 @@
 package app.brainstorm.ui.board
 
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import app.brainstorm.data.Note
 import app.brainstorm.data.NoteWrite
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -88,5 +89,31 @@ class TravellingEditorTest {
         assertEquals(elsewhere, editing()?.position)
         assertEquals("", editor.field.text.toString())
         assertEquals(listOf(NoteWrite.Save("n1", board, tap.x, tap.y, "Idea")), writes)
+    }
+
+    @Test
+    fun `closing the undo window hard-deletes the Note waiting for Undo, once`() {
+        editor.carry(
+            ChainEvent.TapOnNote(Note(id = "old", boardId = board, text = "Idea", x = 0f, y = 0f, stackOrder = 1)),
+        )
+        editor.carry(ChainEvent.Delete)
+        writes.clear()
+
+        editor.closeUndoWindow()
+        editor.closeUndoWindow()
+
+        assertEquals(listOf(NoteWrite.HardDelete("old")), writes)
+        assertNull(editor.state.value.pendingUndo)
+    }
+
+    @Test
+    fun `closing the undo window with nothing waiting writes nothing`() {
+        startChain()
+        type("Idea")
+
+        editor.closeUndoWindow()
+
+        assertEquals(emptyList<NoteWrite>(), writes)
+        assertEquals("n1", editing()?.id)
     }
 }
