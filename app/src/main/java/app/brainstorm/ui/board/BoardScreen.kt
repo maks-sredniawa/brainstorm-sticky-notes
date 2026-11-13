@@ -218,7 +218,7 @@ private fun OnKeyboardHidden(
     }
 }
 
-/** A `showSnackbar` cancelled by an Activity recreation answers nothing: the window stays open (ADR-0010). */
+// A cancelled `showSnackbar` is not a dismissal: phase-1.md section 7.
 @Composable
 private fun UndoSnackbar(
     noteId: String?,
@@ -349,7 +349,6 @@ private fun NoteEditor(
     }
 }
 
-/** The strip under the Note being edited: delete now, the Colour swatches in phase 2. */
 @Composable
 private fun EditingRow(
     onDelete: () -> Unit,

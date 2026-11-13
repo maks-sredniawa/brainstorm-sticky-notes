@@ -135,14 +135,14 @@ class BoardViewModel(
         // Prices are fetched only once the ask could be shown; settling tips binds Play anyway.
         viewModelScope.launch { if (tipAskDueNow.first()) tipJar.refresh() }
         viewModelScope.launch { snapshotFlow { editor.field.text.toString() }.collect { editor.saveTyped() } }
-        // The app's ON_STOP, not the screen's: a rotation stops the Activity without leaving the app (ADR-0010).
+        // The app's ON_STOP, not the screen's: phase-1.md section 7.
         viewModelScope.launch {
-            appLifecycle.eventFlow.filter { it == Lifecycle.Event.ON_STOP }.collect {
-                editor.state.value.pendingUndo
-                    ?.let(::undoWindowClosed)
-            }
+            appLifecycle.eventFlow.filter { it == Lifecycle.Event.ON_STOP }.collect { editor.closeUndoWindow() }
         }
     }
+
+    // Back finishes the Activity before the app's ON_STOP arrives; a rotation never clears the ViewModel.
+    override fun onCleared() = editor.closeUndoWindow()
 
     fun answerTipAsk() {
         viewModelScope.launch { preferences.markTipAsked() }

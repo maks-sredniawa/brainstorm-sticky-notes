@@ -23,6 +23,10 @@ class TravellingEditor(
         step(event)
     }
 
+    fun closeUndoWindow() {
+        chain.value.pendingUndo?.let { carry(ChainEvent.UndoWindowClosed(it)) }
+    }
+
     private fun step(event: ChainEvent) {
         val before = chain.value.editing?.id
         val step = chain.value.reduce(event)
