@@ -285,7 +285,7 @@ private fun NoteCard(
         Modifier
             .onBoard(BoardPoint(note.x, note.y), viewport)
             .tapsOnly { currentOnTap() }
-            .semantics {
+            .semantics(mergeDescendants = true) {
                 onClick {
                     currentOnTap()
                     true
