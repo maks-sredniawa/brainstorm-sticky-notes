@@ -52,7 +52,7 @@ data class NoteInEdit(
     val colour: NoteColour,
 )
 
-/** [notes] is null until the Board's Notes have loaded, so the empty-state hint never flashes over them. */
+/** [notes] is null until loaded: phase-1.md section 8, *Built in D*. */
 internal fun boardUiState(
     board: Board?,
     notes: List<Note>?,
@@ -61,7 +61,7 @@ internal fun boardUiState(
     tipAsk: Boolean,
 ): BoardUiState {
     val edited = chain.editing
-    val notEditing = board != null && edited == null
+    val offered = board != null && notes != null && edited == null
     return BoardUiState(
         board = board,
         notes = notes.orEmpty().filter { it.id != edited?.id },
@@ -75,8 +75,8 @@ internal fun boardUiState(
                 )
             },
         showTipAsk = tipAsk && edited == null,
-        showAddNote = notEditing,
-        showEmptyHint = notEditing && notes?.isEmpty() == true,
+        showAddNote = offered,
+        showEmptyHint = offered && notes?.isEmpty() == true,
     )
 }
 
