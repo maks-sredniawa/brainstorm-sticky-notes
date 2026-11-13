@@ -281,15 +281,16 @@ def run_cell(theme: str, locale: str | None, scenes: list, out: Path, reseed: bo
             for scene in wanted:
                 if suite == "full" and reseed:
                     e2e.ensure_seed(scene.seed)
-                elif scene.seed:
+                elif scene.seed or scene.writes:
                     # **Skipped rather than shot.** `--no-reseed` is the iterate-on-one-screen flag,
                     # and a scene whose whole point is a state the default fixture hides would come
                     # back as an ordinary screenshot under a name claiming otherwise. A cell that
                     # cannot fail is not evidence; a scene that says it did not run is.
+                    reason = f"needs seed {scene.seed!r}" if scene.seed else "writes to the Board"
                     results.append(
-                        {"scene": scene.name, "family": scene.family, "error": f"needs seed {scene.seed!r}; --no-reseed"},
+                        {"scene": scene.name, "family": scene.family, "error": f"{reason}; --no-reseed"},
                     )
-                    print(f"     {scene.name:28s} SKIPPED  needs seed {scene.seed!r}")
+                    print(f"     {scene.name:28s} SKIPPED  {reason}")
                     continue
                 result = capture(scene, out_dir, tag)
                 if scene.writes:

@@ -1110,9 +1110,9 @@ def wait_for_keyboard() -> None:
         if "ime" in read_insets():
             return
         settle(0.5)
-    # An AVD with `hw.keyboard=yes` may keep the soft keyboard hidden, as a phone with a keyboard
-    # attached does; `settings put secure show_ime_with_hard_keyboard 1` brings it back.
-    raise StepFailed("the keyboard never came up (a hardware keyboard? see show_ime_with_hard_keyboard)")
+    raise StepFailed(
+        "the keyboard never came up (a hardware keyboard? `settings put secure show_ime_with_hard_keyboard 1`)"
+    )
 
 
 # A Note's footprint from the point tapped, which becomes its top-left corner: the 160dp width and
@@ -1201,9 +1201,7 @@ def reset_to_seeded() -> None:
     # Through the receiver, not Settings' *Seed sample notes*: that button seeds in the screen's
     # coroutine scope, so the relaunch that follows a cell's reseed could kill it before it wrote,
     # and the cell then shot an empty Board as clean. The receiver answers only once the rows exist.
-    output = shell(f"am broadcast -n {SEED_RECEIVER} -f 0x00000020 --es variant ''")
-    if "result=0" not in output:
-        raise StepFailed(f"seeding the sample notes failed: {output.strip()[-200:]}")
+    broadcast_seed("''", "the sample notes")
     settle(1.0)
 
     global _SEEDED
@@ -1216,6 +1214,13 @@ def reset_to_seeded() -> None:
 _SEEDED: "str | None" = None
 
 SEED_RECEIVER = f"{PACKAGE}/{project.NAMESPACE}.debug.SeedReceiver"
+
+
+def broadcast_seed(variant: str, what: str) -> None:
+    # `result=0` is also what `am broadcast` prints when no receiver ran; only the receiver sets data.
+    output = shell(f"am broadcast -n {SEED_RECEIVER} -f 0x00000020 --es variant {variant}")
+    if 'data="seeded"' not in output:
+        raise StepFailed(f"seeding {what} failed: {output.strip()[-200:]}")
 
 
 def seed_variant(variant: str) -> None:
@@ -1231,13 +1236,11 @@ def seed_variant(variant: str) -> None:
     silence — which would look exactly like a variant that seeded nothing.
 
     The receiver reports through the broadcast result, so this can fail on what actually happened
-    rather than on a timeout: `result=0` and the data string it set, or a loud failure naming the
+    rather than on a timeout: the `seeded` data string it set, or a loud failure naming the
     exception. See [SeedVariantReceiver] for why it is a broadcast at all.
     """
     global _SEEDED
-    output = shell(f"am broadcast -n {SEED_RECEIVER} -f 0x00000020 --es variant {variant}")
-    if "result=0" not in output:
-        raise StepFailed(f"seeding variant {variant!r} failed: {output.strip()[:200]}")
+    broadcast_seed(variant, f"variant {variant!r}")
     _SEEDED = variant
     settle(1.0)
 
@@ -1444,7 +1447,6 @@ SCENES = [
     # --- the Board: a top bar and a surface of Notes, no bottom bar -----------------------------
     Scene("board", "board", []),
 
-    # --- the Board with the keyboard up: the Note being typed and its editing row above it -------
     Scene(
         "board-chain",
         "board-typing",
