@@ -32,6 +32,10 @@
     <!-- Centred on a Board with no Notes; it goes with the first Note -->
     <string name="board_empty_hint">Tap anywhere to add a note</string>
     <string name="note_text">Note text</string>
+    <!-- The editing row's button under the Note being typed; it deletes at once, with Undo on a snackbar -->
+    <string name="note_delete">Delete note</string>
+    <!-- The snackbar after a Note is deleted; its action is action_undo -->
+    <string name="note_deleted">Note deleted</string>
 
     <!-- Common actions -->
     <string name="action_back">Back</string>

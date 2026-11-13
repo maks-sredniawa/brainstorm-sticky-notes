@@ -140,7 +140,7 @@ class ChainTest {
 
     @Test
     fun `a new Note left empty that never had text is dropped with no write and no undo`() {
-        for (end in listOf(ChainEvent.Back, ChainEvent.KeyboardHidden)) {
+        for (end in listOf(ChainEvent.Back, ChainEvent.KeyboardHidden(whileEditing = "n1"))) {
             val step = typing(" ").then(end)
 
             assertEquals(ChainStep(ChainState(), emptyList()), step)
@@ -157,15 +157,18 @@ class ChainTest {
 
     @Test
     fun `a Note left with text is kept as typed and the Chain ends`() {
-        for (end in listOf(ChainEvent.Back, ChainEvent.KeyboardHidden)) {
-            assertEquals(ChainStep(ChainState(), emptyList()), typing("Idea").then(end))
-            assertEquals(ChainStep(ChainState(), emptyList()), editingExisting("Idea, edited").then(end))
-        }
+        assertEquals(ChainStep(ChainState(), emptyList()), typing("Idea").then(ChainEvent.Back))
+        assertEquals(ChainStep(ChainState(), emptyList()), typing("Idea").then(ChainEvent.KeyboardHidden("n1")))
+        assertEquals(ChainStep(ChainState(), emptyList()), editingExisting("Idea, edited").then(ChainEvent.Back))
+        assertEquals(
+            ChainStep(ChainState(), emptyList()),
+            editingExisting("Idea, edited").then(ChainEvent.KeyboardHidden("old")),
+        )
     }
 
     @Test
     fun `an existing Note left empty is soft-deleted with its text kept for Undo`() {
-        val step = editingExisting("Ide", "", "\t").then(ChainEvent.KeyboardHidden)
+        val step = editingExisting("Ide", "", "\t").then(ChainEvent.KeyboardHidden("old"))
 
         assertEquals(
             listOf(NoteWrite.Save("old", board, existing.x, existing.y, "Idea"), NoteWrite.SoftDelete("old")),
@@ -278,5 +281,72 @@ class ChainTest {
             )
 
         assertEquals(ChainStep(editing.state, emptyList()), editing.then(plus))
+    }
+
+    @Test
+    fun `a keyboard hide counted after the edited Note changed does nothing`() {
+        val tappedInTheWindow =
+            typing(
+                "Idea",
+            ).then(ChainEvent.TapOnBoard(board, BoardPoint(900f, 900f), visibleRight = wide, newNoteId = "n9"))
+
+        val step = tappedInTheWindow.then(ChainEvent.KeyboardHidden(whileEditing = "n1"))
+
+        assertEquals(ChainStep(tappedInTheWindow.state, emptyList()), step)
+    }
+
+    @Test
+    fun `Delete soft-deletes the Note being edited as it stands, ends the Chain and offers Undo`() {
+        assertEquals(
+            ChainStep(ChainState(pendingUndo = "old"), listOf(NoteWrite.SoftDelete("old"))),
+            editingExisting("Idea, edited").then(ChainEvent.Delete),
+        )
+    }
+
+    @Test
+    fun `Delete on a typed new Note soft-deletes it with Undo`() {
+        assertEquals(
+            ChainStep(ChainState(pendingUndo = "n1"), listOf(NoteWrite.SoftDelete("n1"))),
+            typing("Idea").then(ChainEvent.Delete),
+        )
+    }
+
+    @Test
+    fun `Delete on an emptied existing Note keeps its text before the edit for Undo`() {
+        val step = editingExisting("").then(ChainEvent.Delete)
+
+        assertEquals(
+            listOf(NoteWrite.Save("old", board, existing.x, existing.y, "Idea"), NoteWrite.SoftDelete("old")),
+            step.writes,
+        )
+        assertEquals(ChainState(pendingUndo = "old"), step.state)
+    }
+
+    @Test
+    fun `Delete on a blank new Note drops it with no undo`() {
+        assertEquals(ChainStep(ChainState(), emptyList()), typing().then(ChainEvent.Delete))
+        assertEquals(
+            ChainStep(ChainState(), listOf(NoteWrite.HardDelete("n1"))),
+            typing("I", "").then(ChainEvent.Delete),
+        )
+    }
+
+    @Test
+    fun `Delete closes the undo window already open`() {
+        val first = editingExisting("").then(ChainEvent.Back)
+
+        val second =
+            first
+                .then(ChainEvent.TapOnBoard(board, tap, visibleRight = wide, newNoteId = "n1"))
+                .then(ChainEvent.TextChanged("Idea"))
+                .then(ChainEvent.Delete)
+
+        assertEquals(listOf(NoteWrite.HardDelete("old"), NoteWrite.SoftDelete("n1")), second.writes)
+        assertEquals("n1", second.state.pendingUndo)
+    }
+
+    @Test
+    fun `Delete while nothing is edited does nothing`() {
+        assertEquals(ChainStep(ChainState(), emptyList()), ChainState().reduce(ChainEvent.Delete))
     }
 }

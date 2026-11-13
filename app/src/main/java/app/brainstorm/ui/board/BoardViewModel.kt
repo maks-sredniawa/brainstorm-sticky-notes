@@ -2,6 +2,10 @@ package app.brainstorm.ui.board
 
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.snapshotFlow
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
@@ -44,6 +48,7 @@ data class BoardUiState(
     val showTipAsk: Boolean = false,
     val showAddNote: Boolean = false,
     val showEmptyHint: Boolean = false,
+    val undo: String? = null,
 )
 
 data class NoteInEdit(
@@ -77,6 +82,7 @@ internal fun boardUiState(
         showTipAsk = tipAsk && edited == null,
         showAddNote = offered,
         showEmptyHint = offered && notes?.isEmpty() == true,
+        undo = chain.pendingUndo,
     )
 }
 
@@ -87,6 +93,7 @@ class BoardViewModel(
     private val tipJar: TipJar,
     private val installedAt: Instant,
     noteWriter: NoteWriter,
+    private val appLifecycle: Lifecycle,
 ) : ViewModel() {
     private val openBoardId = MutableStateFlow<String?>(null)
     private val editor = TravellingEditor(noteWriter::send)
@@ -107,6 +114,7 @@ class BoardViewModel(
     private val pan = MutableStateFlow<BoardPoint?>(null)
     private var boardSize: BoardSize? = null
     private var editorHeight: Float? = null
+    private var editingRowHeight = 0f
     private val measuredHeights = mutableMapOf<String, Float>()
 
     private val tipAskDueNow =
@@ -121,11 +129,25 @@ class BoardViewModel(
         combine(board, notes, editor.state, pan, tipAskAnswerable, ::boardUiState)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), BoardUiState())
 
+    // The app's ON_STOP, not the screen's: a rotation stops the Activity without leaving the app (ADR-0010).
+    private val closeUndoWindowInBackground =
+        object : DefaultLifecycleObserver {
+            override fun onStop(owner: LifecycleOwner) {
+                editor.state.value.pendingUndo
+                    ?.let(::undoWindowClosed)
+            }
+        }
+
     init {
         viewModelScope.launch { openBoardId.value = repository.boardToOpen().id }
         // Prices are fetched only once the ask could be shown; settling tips binds Play anyway.
         viewModelScope.launch { if (tipAskDueNow.first()) tipJar.refresh() }
         viewModelScope.launch { snapshotFlow { editor.field.text.toString() }.collect { editor.saveTyped() } }
+        appLifecycle.addObserver(closeUndoWindowInBackground)
+    }
+
+    override fun onCleared() {
+        appLifecycle.removeObserver(closeUndoWindowInBackground)
     }
 
     fun answerTipAsk() {
@@ -152,7 +174,19 @@ class BoardViewModel(
 
     fun back() = carry(ChainEvent.Back)
 
-    fun keyboardHidden() = carry(ChainEvent.KeyboardHidden)
+    fun tapOnNote(note: Note) = carry(ChainEvent.TapOnNote(note))
+
+    fun delete() = carry(ChainEvent.Delete)
+
+    fun undo(noteId: String) = carry(ChainEvent.Undo(noteId))
+
+    fun undoWindowClosed(noteId: String) = carry(ChainEvent.UndoWindowClosed(noteId))
+
+    fun editedNoteId(): String? =
+        editor.state.value.editing
+            ?.id
+
+    fun keyboardHidden(whileEditing: String?) = carry(ChainEvent.KeyboardHidden(whileEditing))
 
     fun boardResized(size: BoardSize) {
         boardSize = size
@@ -170,6 +204,11 @@ class BoardViewModel(
         editorHeight = height
         editor.state.value.editing
             ?.let { measuredHeights[it.id] = height }
+        panToEdited()
+    }
+
+    fun editingRowMeasured(height: Float) {
+        editingRowHeight = height
         panToEdited()
     }
 
@@ -203,7 +242,8 @@ class BoardViewModel(
     private fun panToEdited() {
         val edited = editor.state.value.editing ?: return
         val size = boardSize ?: return
-        val shown = viewport().panToShow(editedRect(edited), size, Spacing.base.value)
+        val withRow = editedRect(edited).let { it.copy(bottom = it.bottom + editingRowHeight) }
+        val shown = viewport().panToShow(withRow, size, Spacing.base.value)
         pan.value = BoardPoint(shown.panX, shown.panY)
     }
 
@@ -218,6 +258,7 @@ class BoardViewModel(
                         app.container.tipJar,
                         app.container.installedAt,
                         app.container.noteWriter,
+                        ProcessLifecycleOwner.get().lifecycle,
                     )
                 }
             }

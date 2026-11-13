@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,13 +27,19 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -48,6 +55,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
@@ -57,6 +65,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -89,8 +98,10 @@ fun BoardScreen(
     val board = state.board
     val editing = state.editing
 
-    OnKeyboardHidden(viewModel::keyboardHidden)
+    OnKeyboardHidden(viewModel::editedNoteId, viewModel::keyboardHidden)
     BackHandler(enabled = editing != null, onBack = viewModel::back)
+    val snackbarHostState = remember { SnackbarHostState() }
+    UndoSnackbar(state.undo, snackbarHostState, viewModel::undo, viewModel::undoWindowClosed)
 
     Scaffold(
         modifier = modifier,
@@ -131,7 +142,12 @@ fun BoardScreen(
             if (board != null) {
                 BoardTapTarget(viewport, viewModel::tapOnBoard, Modifier.matchParentSize())
                 for (note in state.notes) {
-                    NoteCard(note, viewport, onMeasured = { viewModel.noteMeasured(note.id, it) })
+                    NoteCard(
+                        note,
+                        viewport,
+                        onTap = { viewModel.tapOnNote(note) },
+                        onMeasured = { viewModel.noteMeasured(note.id, it) },
+                    )
                 }
                 if (editing != null) {
                     NoteEditor(
@@ -140,7 +156,9 @@ fun BoardScreen(
                         viewport = viewport,
                         onEnter = viewModel::enter,
                         onEnterTyped = viewModel::enterTyped,
+                        onDelete = viewModel::delete,
                         onMeasured = viewModel::editorMeasured,
+                        onRowMeasured = viewModel::editingRowMeasured,
                     )
                 }
             }
@@ -156,8 +174,9 @@ fun BoardScreen(
             Column(
                 horizontalAlignment = Alignment.End,
                 verticalArrangement = Arrangement.spacedBy(Spacing.base),
-                modifier = Modifier.align(Alignment.BottomEnd).padding(Spacing.base),
+                modifier = Modifier.align(Alignment.BottomEnd).fillMaxWidth().padding(Spacing.base),
             ) {
+                SnackbarHost(snackbarHostState, Modifier.fillMaxWidth())
                 if (state.showTipAsk) {
                     TipAskCard(
                         onTip = {
@@ -179,11 +198,34 @@ fun BoardScreen(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun OnKeyboardHidden(onHidden: () -> Unit) {
+private fun OnKeyboardHidden(
+    editedNoteId: () -> String?,
+    onHidden: (whileEditing: String?) -> Unit,
+) {
     val visible by rememberUpdatedState(WindowInsets.isImeVisible)
+    val currentEditedNoteId by rememberUpdatedState(editedNoteId)
     val currentOnHidden by rememberUpdatedState(onHidden)
     LaunchedEffect(Unit) {
-        snapshotFlow { visible }.keyboardHides(KEYBOARD_GONE_AFTER).collect { currentOnHidden() }
+        snapshotFlow { visible }
+            .keyboardHides(KEYBOARD_GONE_AFTER) { currentEditedNoteId() }
+            .collect { currentOnHidden(it) }
+    }
+}
+
+/** A `showSnackbar` cancelled by an Activity recreation answers nothing: the window stays open (ADR-0010). */
+@Composable
+private fun UndoSnackbar(
+    noteId: String?,
+    snackbarHostState: SnackbarHostState,
+    onUndo: (String) -> Unit,
+    onClosed: (String) -> Unit,
+) {
+    val message = stringResource(R.string.note_deleted)
+    val undo = stringResource(R.string.action_undo)
+    LaunchedEffect(noteId, message, undo) {
+        if (noteId == null) return@LaunchedEffect
+        val result = snackbarHostState.showSnackbar(message, actionLabel = undo, duration = SnackbarDuration.Long)
+        if (result == SnackbarResult.ActionPerformed) onUndo(noteId) else onClosed(noteId)
     }
 }
 
@@ -202,38 +244,48 @@ private fun BoardTapTarget(
     onTap: (BoardPoint) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val density = LocalDensity.current
     val currentViewport by rememberUpdatedState(viewport)
+    val currentOnTap by rememberUpdatedState(onTap)
     Box(
-        modifier.pointerInput(onTap) {
-            // detectTapGestures would also take a drag for a tap, and a drag is phase 2's pan.
-            awaitEachGesture {
-                val down = awaitFirstDown()
-                val up = waitForUpOrCancellation() ?: return@awaitEachGesture
-                if ((up.position - down.position).getDistance() > viewConfiguration.touchSlop) return@awaitEachGesture
-                onTap(
-                    currentViewport.toBoard(
-                        BoardPoint(
-                            down.position.x
-                                .toDp()
-                                .value,
-                            down.position.y
-                                .toDp()
-                                .value,
-                        ),
-                    ),
-                )
-            }
+        modifier.tapsOnly { at ->
+            with(density) { currentOnTap(currentViewport.toBoard(BoardPoint(at.x.toDp().value, at.y.toDp().value))) }
         },
     )
 }
+
+/** detectTapGestures would also take a drag for a tap, and a drag is phase 2's pan. */
+private fun Modifier.tapsOnly(onTap: (Offset) -> Unit): Modifier =
+    pointerInput(Unit) {
+        awaitEachGesture {
+            val down = awaitFirstDown()
+            val up = waitForUpOrCancellation() ?: return@awaitEachGesture
+            if ((up.position - down.position).getDistance() > viewConfiguration.touchSlop) return@awaitEachGesture
+            onTap(down.position)
+        }
+    }
 
 @Composable
 private fun NoteCard(
     note: Note,
     viewport: BoardViewport,
+    onTap: () -> Unit,
     onMeasured: (Float) -> Unit,
 ) {
-    NoteSurface(BoardPoint(note.x, note.y), note.colour, viewport, onMeasured) {
+    val currentOnTap by rememberUpdatedState(onTap)
+    NoteSurface(
+        note.colour,
+        onMeasured,
+        Modifier
+            .onBoard(BoardPoint(note.x, note.y), viewport)
+            .tapsOnly { currentOnTap() }
+            .semantics {
+                onClick {
+                    currentOnTap()
+                    true
+                }
+            },
+    ) {
         Text(
             text = note.text,
             style = MaterialTheme.typography.bodyLarge,
@@ -250,33 +302,38 @@ private fun NoteEditor(
     viewport: BoardViewport,
     onEnter: () -> Unit,
     onEnterTyped: () -> Unit,
+    onDelete: () -> Unit,
     onMeasured: (Float) -> Unit,
+    onRowMeasured: (Float) -> Unit,
 ) {
     val focus = remember { FocusRequester() }
     val currentOnEnterTyped by rememberUpdatedState(onEnterTyped)
     val newlineAsEnter = remember { NewlineAsEnter { currentOnEnterTyped() } }
     val label = stringResource(R.string.note_text)
-    NoteSurface(note.position, note.colour, viewport, onMeasured) {
-        val textColour = LocalContentColor.current
-        BasicTextField(
-            state = field,
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .padding(Spacing.tight)
-                    .focusRequester(focus)
-                    .semantics { contentDescription = label },
-            textStyle = MaterialTheme.typography.bodyLarge.copy(color = textColour),
-            cursorBrush = SolidColor(textColour),
-            inputTransformation = newlineAsEnter,
-            keyboardOptions =
-                KeyboardOptions(
-                    capitalization = KeyboardCapitalization.Sentences,
-                    autoCorrectEnabled = true,
-                    imeAction = ImeAction.Next,
-                ),
-            onKeyboardAction = { onEnter() },
-        )
+    Column(Modifier.onBoard(note.position, viewport)) {
+        NoteSurface(note.colour, onMeasured) {
+            val textColour = LocalContentColor.current
+            BasicTextField(
+                state = field,
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(Spacing.tight)
+                        .focusRequester(focus)
+                        .semantics { contentDescription = label },
+                textStyle = MaterialTheme.typography.bodyLarge.copy(color = textColour),
+                cursorBrush = SolidColor(textColour),
+                inputTransformation = newlineAsEnter,
+                keyboardOptions =
+                    KeyboardOptions(
+                        capitalization = KeyboardCapitalization.Sentences,
+                        autoCorrectEnabled = true,
+                        imeAction = ImeAction.Next,
+                    ),
+                onKeyboardAction = { onEnter() },
+            )
+        }
+        EditingRow(onDelete, onRowMeasured)
     }
     val keyboard = LocalSoftwareKeyboardController.current
     // A field that already has focus does not bring a hidden keyboard back by itself.
@@ -286,16 +343,45 @@ private fun NoteEditor(
     }
 }
 
+/** The strip under the Note being edited: delete now, the Colour swatches in phase 2. */
+@Composable
+private fun EditingRow(
+    onDelete: () -> Unit,
+    onMeasured: (Float) -> Unit,
+) {
+    val density = LocalDensity.current
+    Row(
+        Modifier
+            .onSizeChanged { with(density) { onMeasured(it.height.toDp().value) } }
+            .padding(top = Spacing.tight),
+    ) {
+        FilledTonalIconButton(onClick = onDelete) {
+            Icon(Icons.Outlined.Delete, contentDescription = stringResource(R.string.note_delete))
+        }
+    }
+}
+
+private fun Modifier.onBoard(
+    position: BoardPoint,
+    viewport: BoardViewport,
+): Modifier {
+    val onScreen = viewport.toScreen(position)
+    return offset { IntOffset(onScreen.x.dp.roundToPx(), onScreen.y.dp.roundToPx()) }
+        .graphicsLayer {
+            scaleX = viewport.zoom
+            scaleY = viewport.zoom
+            transformOrigin = TransformOrigin(0f, 0f)
+        }
+}
+
 @Composable
 private fun NoteSurface(
-    position: BoardPoint,
     colour: NoteColour,
-    viewport: BoardViewport,
     onMeasured: (Float) -> Unit,
+    modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
     val density = LocalDensity.current
-    val onScreen = viewport.toScreen(position)
     val container = colour.containerColor()
     Surface(
         color = container,
@@ -303,13 +389,8 @@ private fun NoteSurface(
         shape = MaterialTheme.shapes.small,
         shadowElevation = 1.dp,
         modifier =
-            Modifier
-                .offset { IntOffset(onScreen.x.dp.roundToPx(), onScreen.y.dp.roundToPx()) }
-                .graphicsLayer {
-                    scaleX = viewport.zoom
-                    scaleY = viewport.zoom
-                    transformOrigin = TransformOrigin(0f, 0f)
-                }.width(NOTE_WIDTH.dp)
+            modifier
+                .width(NOTE_WIDTH.dp)
                 .heightIn(max = NOTE_MAX_HEIGHT)
                 .onSizeChanged { with(density) { onMeasured(it.height.toDp().value) } },
         content = content,

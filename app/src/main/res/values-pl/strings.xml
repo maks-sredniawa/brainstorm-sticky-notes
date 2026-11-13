@@ -16,6 +16,8 @@
     <string name="board_add_note">Dodaj karteczkę</string>
     <string name="board_empty_hint">Dotknij w dowolnym miejscu, aby dodać karteczkę</string>
     <string name="note_text">Treść karteczki</string>
+    <string name="note_delete">Usuń karteczkę</string>
+    <string name="note_deleted">Usunięto karteczkę</string>
 
     <string name="action_back">Wstecz</string>
     <string name="action_undo">Cofnij</string>

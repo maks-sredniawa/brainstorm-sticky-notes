@@ -15,7 +15,7 @@ class KeyboardHidesTest {
 
     private suspend fun TestScope.timesOfHides(visibility: Flow<Boolean>): List<Long> {
         val at = mutableListOf<Long>()
-        visibility.keyboardHides(window).collect { at += currentTime }
+        visibility.keyboardHides(window) { Unit }.collect { at += currentTime }
         return at
     }
 
@@ -71,5 +71,21 @@ class KeyboardHidesTest {
                 )
 
             assertEquals(listOf(2_800L), hides)
+        }
+
+    @Test
+    fun `a hide carries what was marked when the keyboard went, not when the window passed`() =
+        runTest {
+            var edited = "before"
+            val marks = mutableListOf<String>()
+
+            flow {
+                emit(true)
+                emit(false)
+                delay(450)
+                edited = "after"
+            }.keyboardHides(window) { edited }.collect { marks += it }
+
+            assertEquals(listOf("before"), marks)
         }
 }
