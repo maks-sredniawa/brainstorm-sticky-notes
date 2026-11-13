@@ -275,7 +275,7 @@ def run_cell(theme: str, locale: str | None, scenes: list, out: Path, reseed: bo
             # every other scene dismisses it for good. The same order and the same reasons as
             # `edge-to-edge.py`'s [run_matrix]; sorting is stable, so everything else keeps its
             # declared order.
-            wanted.sort(key=lambda scene: (scene.seed, not scene.keeps_seeded_prompt))
+            wanted.sort(key=e2e.run_order)
             schema_dirty = schema_dirty or suite == "mismatch"
             print(f"  -- {suite} ({len(wanted)} scenes)")
             for scene in wanted:
@@ -292,6 +292,8 @@ def run_cell(theme: str, locale: str | None, scenes: list, out: Path, reseed: bo
                     print(f"     {scene.name:28s} SKIPPED  needs seed {scene.seed!r}")
                     continue
                 result = capture(scene, out_dir, tag)
+                if scene.writes:
+                    e2e.invalidate_seed()
                 results.append(result)
                 if "error" in result:
                     print(f"     {scene.name:28s} SKIPPED  {result['error'][:80]}")

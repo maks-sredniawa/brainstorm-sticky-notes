@@ -86,10 +86,11 @@ def select_build(build: str) -> None:
     WIPEABLE = build == "debug"
 
 
-# The three inset types a screen can be wrongly drawn under. `displayCutout` is listed separately
+# The inset types a screen can be wrongly drawn under. `displayCutout` is listed separately
 # from `statusBars` on purpose: in portrait they coincide, and in landscape they do not — which is
-# the whole reason landscape is in this matrix.
-INSET_TYPES = ("statusBars", "navigationBars", "displayCutout")
+# the whole reason landscape is in this matrix. `ime` is only ever visible in a scene that typed:
+# a Note being typed under the keyboard is what ADR-0008's auto-pan exists to prevent.
+INSET_TYPES = ("statusBars", "navigationBars", "displayCutout", "ime")
 
 
 # --------------------------------------------------------------------------------------------
@@ -542,7 +543,8 @@ class Rect:
 # all* at an API 33 floor — and a cell with no insets reports every scene clean, because nothing was
 # checked. An app built from this template found that on its first run at its minSdk.
 INSET_RE = re.compile(
-    r"InsetsSource (?:id=\w+ )?type=(\w+) frame=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\] visible=(\w+)"
+    r"InsetsSource (?:id=\w+ )?type=(\w+) frame=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]"
+    r"(?: visibleFrame=\S+)? visible=(\w+)"
 )
 
 # The pre-34 names for the three types this driver cares about. The cutout has one source per edge
@@ -556,6 +558,7 @@ LEGACY_INSET_TYPES = {
     "ITYPE_BOTTOM_DISPLAY_CUTOUT": "displayCutout",
     "ITYPE_LEFT_DISPLAY_CUTOUT": "displayCutout",
     "ITYPE_RIGHT_DISPLAY_CUTOUT": "displayCutout",
+    "ITYPE_IME": "ime",
 }
 
 
@@ -581,9 +584,12 @@ def read_insets() -> dict[str, Rect]:
 # API 26 prints no `InsetsSource` line, and API 29 prints them under names (`TYPE_TOP_BAR`) the map
 # above does not know. The bars are still windows of their own (`NavigationBar0` from API 30 on), with
 # a frame and a shown-or-not surface: the same rectangle and visibility, read one level down.
-BAR_WINDOWS = {"StatusBar": "statusBars", "NavigationBar": "navigationBars"}
-BAR_WINDOW_RE = re.compile(r"Window #\d+ Window\{[^}]* u0 (StatusBar|NavigationBar)\d*\}:")
+BAR_WINDOWS = {"StatusBar": "statusBars", "NavigationBar": "navigationBars", "InputMethod": "ime"}
+BAR_WINDOW_RE = re.compile(r"Window #\d+ Window\{[^}]* u0 (StatusBar|NavigationBar|InputMethod)\d*\}:")
 MFRAME_RE = re.compile(r"mFrame=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]")
+# The keyboard's window fills the screen under the status bar (API 26); the keys start where its
+# visible insets say, 990 px down on `urgent-api26`.
+VISIBLE_INSETS_RE = re.compile(r"mGivenVisibleInsets=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]")
 
 
 def read_bar_windows() -> dict[str, Rect]:
@@ -595,6 +601,10 @@ def read_bar_windows() -> dict[str, Rect]:
         if kind is None or frame is None or "Surface: shown=true" not in block:
             continue
         rect = Rect(*(int(v) for v in frame.groups()))
+        insets = VISIBLE_INSETS_RE.search(block) if kind == "ime" else None
+        if insets:
+            left, top, right, bottom = (int(v) for v in insets.groups())
+            rect = Rect(rect.left + left, rect.top + top, rect.right - right, rect.bottom - bottom)
         if rect.area > 0:
             found[kind] = rect
     return found
@@ -844,6 +854,10 @@ def tap(needle: str, *, optional: bool = False, text_only: bool = False) -> None
         if attempt >= MIN_TAP_TRIES - 1 and current == previous:
             break
         previous = current
+        # A swipe over a soft keyboard glide-types into the field instead of scrolling.
+        if "ime" in read_insets():
+            settle(1.0)
+            continue
         swipe_up(nodes)
     if node is None:
         if optional:
@@ -994,10 +1008,14 @@ def scroller_of(nodes: list[Node], node: Node) -> Rect:
     return min(around, key=lambda rect: rect.area)
 
 
+def dp_px(dp: float) -> int:
+    match = re.findall(r"density: (\d+)", shell("wm density"))
+    return round(dp * (int(match[-1]) if match else 480) / 160)
+
+
 def touch_slop_px() -> int:
     """Android's 8dp touch slop in pixels: the distance a finger travels before a list starts to move."""
-    match = re.findall(r"density: (\d+)", shell("wm density"))
-    return round(8 * int(match[-1]) / 160) if match else 24
+    return dp_px(8)
 
 
 def drag(x: int, from_y: int, by: int) -> None:
@@ -1080,6 +1098,65 @@ def type_text(value: str) -> None:
     settle(1.2)
 
 
+def wait_for_keyboard() -> None:
+    """Fail the scene unless the soft keyboard is up, which on the Board means a Note is edited.
+
+    A typing scene that lost its tap still produces a perfectly good screenshot of the Board, and
+    the `ime` check then has nothing to check (see [tap_field]). Read from the insets rather than a
+    dump: a dump takes seconds that a scene racing the undo snackbar does not have.
+    """
+    # Up to about ten seconds: a keyboard's first start after a wipe is the slow one.
+    for _ in range(12):
+        if "ime" in read_insets():
+            return
+        settle(0.5)
+    # An AVD with `hw.keyboard=yes` may keep the soft keyboard hidden, as a phone with a keyboard
+    # attached does; `settings put secure show_ime_with_hard_keyboard 1` brings it back.
+    raise StepFailed("the keyboard never came up (a hardware keyboard? see show_ime_with_hard_keyboard)")
+
+
+# A Note's footprint from the point tapped, which becomes its top-left corner: the 160dp width and
+# a one-line Note's height with its gutter.
+NOTE_FOOTPRINT_DP = (160, 64)
+
+
+def tap_board(_: str = "") -> None:
+    """Tap the lowest empty spot on the Board with room for a Note there, and wait for the keyboard.
+
+    Lowest, because that is the Note the keyboard would cover if the Board did not pan it up, which
+    is the case these scenes exist for. The Board itself spans most of the screen, so only nodes
+    smaller than that, the system bars and everything down to the top bar's title are in the way.
+    """
+    nodes = dump_ui()
+    width, height = screen_size()
+    title = find(nodes, HOME_NEEDLE, exact=True)
+    ceiling = (title.bounds.bottom if title else 0) + dp_px(16)
+    obstacles = [
+        node.bounds for node in content_nodes(nodes) if node.bounds.area < width * height * 0.4
+    ] + list(read_insets().values())
+    note_w, note_h = (dp_px(dp) for dp in NOTE_FOOTPRINT_DP)
+    step = dp_px(16)
+    for y in range(height - note_h - step, ceiling - 1, -step):
+        for x in range(step, width - note_w - step + 1, step):
+            footprint = Rect(x, y, x + note_w, y + note_h)
+            if not any(footprint.intersects(rect) for rect in obstacles):
+                shell(f"input touchscreen tap {x} {y}")
+                settle(1.2)
+                wait_for_keyboard()
+                return
+    raise StepFailed("no empty spot on the Board with room for a Note")
+
+
+def press_enter(_: str = "") -> None:
+    """A hardware Enter, which chains through the newline fallback (ADR-0008, phase 1's R9).
+
+    Not the keyboard's action key: where that key sits depends on the keyboard and the rotation, and
+    a tap aimed at the wrong place types a letter instead.
+    """
+    shell("input keyevent KEYCODE_ENTER")
+    settle(1.2)
+
+
 def wipe() -> None:
     """Back to a first run: no preferences, no database, so the setup wizard shows.
 
@@ -1121,10 +1198,12 @@ def reset_to_seeded() -> None:
     second capture cell would find it already gone and quietly shoot the wrong screen.
     """
     wipe()
-    for label in SEED_WALK:
-        # `tap` scrolls when it cannot find its target, which is what reaches *Seed sample notes*:
-        # the debug-only tail of a scrolling Settings column.
-        tap(label)
+    # Through the receiver, not Settings' *Seed sample notes*: that button seeds in the screen's
+    # coroutine scope, so the relaunch that follows a cell's reseed could kill it before it wrote,
+    # and the cell then shot an empty Board as clean. The receiver answers only once the rows exist.
+    output = shell(f"am broadcast -n {SEED_RECEIVER} -f 0x00000020 --es variant ''")
+    if "result=0" not in output:
+        raise StepFailed(f"seeding the sample notes failed: {output.strip()[-200:]}")
     settle(1.0)
 
     global _SEEDED
@@ -1268,10 +1347,13 @@ STEP_RUNNERS = {
     "align_top": align_top,
     "align_top?": lambda arg: align_top(arg, optional=True),
     "tap_field": tap_field,
+    "tap_board": tap_board,
     "type": type_text,
+    "enter": press_enter,
     "wait": lambda arg: settle(float(arg)),
     "wipe": lambda arg: wipe(),
     "fake_schema_mismatch": lambda arg: fake_schema_mismatch(),
+    "wait_for_keyboard": lambda arg: wait_for_keyboard(),
 }
 
 
@@ -1301,6 +1383,16 @@ class Scene:
     # is never edited, because every scene and the listing screenshots rest on it. Scenes are grouped
     # by this, so a variant costs one reseed per cell rather than one per scene.
     seed: str = ""
+    # The scene saves or deletes Notes, so the seed is not what it was: these run last in each seed
+    # group, and the next scene reseeds.
+    writes: bool = False
+    # A label the screenshot must show, checked on the dump taken just after it: for a state that
+    # goes away by itself, like a snackbar, whatever that dump still holds was in the shot too.
+    expects: str = ""
+
+
+def run_order(scene: Scene) -> tuple:
+    return (scene.seed, not scene.keeps_seeded_prompt, scene.writes)
 
 
 # ---------------------------------------------------------------------------------------------
@@ -1341,10 +1433,34 @@ SCENES = [
     ),
 
     # --- a wiped install: the default Board with no Notes on it ---------------------------------
-    Scene("board-empty", "board", [("wipe", "")], suite="empty"),
+    Scene("board-empty", "board", [("wipe", "")], suite="empty", expects="Tap anywhere to add a note"),
+    Scene(
+        "board-empty-add",
+        "board-typing",
+        [("wipe", ""), ("tap", "Add a note"), ("wait_for_keyboard", ""), ("type", "First")],
+        suite="empty",
+    ),
 
     # --- the Board: a top bar and a surface of Notes, no bottom bar -----------------------------
     Scene("board", "board", []),
+
+    # --- the Board with the keyboard up: the Note being typed and its editing row above it -------
+    Scene(
+        "board-chain",
+        "board-typing",
+        [("tap_board", ""), ("type", "Idea1"), ("enter", ""), ("type", "Idea2")],
+        writes=True,
+    ),
+    Scene("board-editing", "board-typing", [("tap", "Ask the team"), ("wait_for_keyboard", "")]),
+    Scene(
+        "board-deleted-typing",
+        "board-typing",
+        # The undo snackbar sits above the keyboard, and the next Note's editing row above both.
+        # Nothing is typed: the snackbar lasts 10 s, and the walk after Delete takes most of that.
+        [("tap", "Ask the team"), ("tap", "Delete note"), ("tap_board", "")],
+        writes=True,
+        expects="Note deleted",
+    ),
 
     # --- pushed screens: a back arrow, and the navigation-bar inset is the screen's own ----------
     Scene("settings", "detail", [("tap", "Settings")]),
@@ -1381,11 +1497,6 @@ DEBUG_RES_DIR = Path(__file__).resolve().parent.parent / "app" / "src" / "debug"
 # The label that dismisses a seeded one-shot prompt before a scene can be walked. The template
 # stages none; leave it as None until yours does, and see `Scene.keeps_seeded_prompt`.
 PROMPT_DISMISS: "str | None" = None
-
-# The walk from a wiped install to the seeded fixture: into Settings and through the debug-only
-# sample-data block at the end of it. Extend this as your app grows a first-run wizard in front of it.
-SEED_WALK = ("Settings", "Seed sample notes")
-
 
 def require_bcp47(tag: str) -> None:
     """Refuse the resource spelling of a locale, wherever it is handed in.
@@ -1448,11 +1559,15 @@ def load_strings(locale: str | None) -> dict[str, str]:
 
 def scene_needles() -> set[str]:
     """Every string this driver will look for on screen, across all suites."""
-    needles = {HOME_NEEDLE, *SEED_WALK}
+    needles = {HOME_NEEDLE}
     if PROMPT_DISMISS is not None:
         needles.add(PROMPT_DISMISS)
     for scene in SCENES:
-        needles.update(arg for kind, arg in scene.steps if kind in ("tap", "tap?", "tap_text", "align_top", "align_top?"))
+        needles.update(
+            arg for kind, arg in scene.steps if kind in ("tap", "tap?", "tap_text", "align_top", "align_top?")
+        )
+        if scene.expects:
+            needles.add(scene.expects)
     return needles
 
 
@@ -1640,6 +1755,10 @@ def run_scene(scene: Scene, config: Config, out_dir: Path, retries: int = 0) -> 
     # That is the exact failure retrying is supposed to avoid, arriving by the other road.
     allowed = 1 + (0 if scene.keeps_seeded_prompt else max(retries, 0))
     for attempt in range(1, allowed + 1):
+        # A scene that writes may have spent the seed on its failed attempt.
+        if attempt > 1 and scene.writes and scene.suite == "full":
+            invalidate_seed()
+            ensure_seed(scene.seed)
         error = reach_scene(scene)
         if error is None:
             break
@@ -1662,7 +1781,10 @@ def run_scene(scene: Scene, config: Config, out_dir: Path, retries: int = 0) -> 
     if missing:
         error = f"no {' or '.join(missing)} inset could be read"
         return {"scene": scene.name, "family": scene.family, "error": error}
-    findings = check(dump_ui(), insets)
+    nodes = dump_ui()
+    if scene.expects and find(nodes, scene.expects) is None:
+        return {"scene": scene.name, "family": scene.family, "error": f"{scene.expects!r} is not in the shot"}
+    findings = check(nodes, insets)
     result = {
         "scene": scene.name,
         "family": scene.family,
@@ -1925,7 +2047,7 @@ def run_matrix(
     # Grouped by seed first, so a variant costs one reseed per cell instead of one per scene, and
     # every default-seed scene runs before any variant touches the install. "" sorts before every
     # variant name, which is what puts them in that order.
-    scenes = sorted(scenes, key=lambda scene: (scene.seed, not scene.keeps_seeded_prompt))
+    scenes = sorted(scenes, key=run_order)
     for config in configs:
         # Seed *before* pinning the config, never after. Sorting fixes a seeded prompt in the first
         # cell only — answering it is permanent, so cell 1 consumes it and cells 2-4 would shoot a
@@ -1959,6 +2081,8 @@ def run_matrix(
             if suite == "full":
                 ensure_seed(scene.seed)
             result = run_scene(scene, config, out_dir, retries)
+            if scene.writes:
+                invalidate_seed()
             results.append(result)
             again = f"  (attempt {result['attempts']})" if result.get("attempts", 1) > 1 else ""
             if "error" in result:
