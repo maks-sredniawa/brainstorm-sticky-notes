@@ -115,6 +115,7 @@ class BoardViewModel(
     private var boardSize: BoardSize? = null
     private var editorHeight: Float? = null
     private var editingRowHeight = 0f
+    private var snackbarHeight = 0f
     private val measuredHeights = mutableMapOf<String, Float>()
 
     private val tipAskDueNow =
@@ -212,6 +213,11 @@ class BoardViewModel(
         panToEdited()
     }
 
+    fun snackbarMeasured(height: Float) {
+        snackbarHeight = height
+        panToEdited()
+    }
+
     private fun carry(event: ChainEvent) {
         editor.carry(event)
         panToEdited()
@@ -243,7 +249,8 @@ class BoardViewModel(
         val edited = editor.state.value.editing ?: return
         val size = boardSize ?: return
         val withRow = editedRect(edited).let { it.copy(bottom = it.bottom + editingRowHeight) }
-        val shown = viewport().panToShow(withRow, size, Spacing.base.value)
+        val uncovered = size.copy(height = size.height - snackbarHeight)
+        val shown = viewport().panToShow(withRow, uncovered, Spacing.base.value)
         pan.value = BoardPoint(shown.panX, shown.panY)
     }
 

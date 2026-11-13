@@ -176,7 +176,13 @@ fun BoardScreen(
                 verticalArrangement = Arrangement.spacedBy(Spacing.base),
                 modifier = Modifier.align(Alignment.BottomEnd).fillMaxWidth().padding(Spacing.base),
             ) {
-                SnackbarHost(snackbarHostState, Modifier.fillMaxWidth())
+                SnackbarHost(
+                    snackbarHostState,
+                    Modifier.fillMaxWidth().onSizeChanged {
+                        val height = with(density) { it.height.toDp().value }
+                        viewModel.snackbarMeasured(if (height > 0f) height + Spacing.base.value else 0f)
+                    },
+                )
                 if (state.showTipAsk) {
                     TipAskCard(
                         onTip = {
