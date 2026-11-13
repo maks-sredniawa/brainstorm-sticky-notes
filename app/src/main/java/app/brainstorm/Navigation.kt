@@ -16,6 +16,7 @@ import app.brainstorm.ui.settings.SettingsScreen
 import app.brainstorm.ui.support.LicenceTextScreen
 import app.brainstorm.ui.support.LicencesScreen
 import app.brainstorm.ui.support.SupportScreen
+import app.brainstorm.ui.support.TipSection
 
 /**
  * What every back-stack entry is wrapped in — above all, **one `ViewModelStore` per entry**.
@@ -67,7 +68,11 @@ fun MainNavigation(modifier: Modifier = Modifier) {
                     )
                 }
                 entry<Support> {
-                    SupportScreen(onBack = { backStack.removeLastOrNull() })
+                    SupportScreen(
+                        onBack = { backStack.removeLastOrNull() },
+                        onOpenCredits = { backStack.add(Licences) },
+                        tip = { TipSection() },
+                    )
                 }
                 entry<Licences> {
                     LicencesScreen(

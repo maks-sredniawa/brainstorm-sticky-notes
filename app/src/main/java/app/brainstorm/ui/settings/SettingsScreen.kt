@@ -16,7 +16,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -29,10 +28,8 @@ import app.brainstorm.ui.common.LinkRow
 import app.brainstorm.ui.common.LinkTarget
 import app.brainstorm.ui.common.SectionHeader
 import app.brainstorm.ui.common.SwitchRow
-import app.brainstorm.ui.support.SupportRequest
-import app.brainstorm.ui.support.hintRes
-import app.brainstorm.ui.support.sendSupportMail
-import app.brainstorm.ui.support.titleRes
+import app.brainstorm.ui.support.AboutSection
+import app.brainstorm.ui.support.LanguageReportRow
 
 @Composable
 fun SettingsScreen(
@@ -44,7 +41,6 @@ fun SettingsScreen(
         viewModel(factory = SettingsViewModel.Factory, extras = appViewModelExtras()),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
 
     RestoreUndoSnackbar(
@@ -83,15 +79,7 @@ fun SettingsScreen(
 
             SectionHeader(stringResource(R.string.settings_language))
             LanguageRow()
-            // The channel that stands in for a native read-through (docs/translator-brief.md §8),
-            // beside the picker because that is where somebody is standing when a translation reads
-            // wrong.
-            LinkRow(
-                title = stringResource(SupportRequest.Language.titleRes()),
-                subtitle = stringResource(SupportRequest.Language.hintRes()),
-                target = LinkTarget.Outside,
-                onClick = { context.sendSupportMail(SupportRequest.Language) },
-            )
+            LanguageReportRow()
 
             SectionHeader(stringResource(R.string.settings_data))
             LinkRow(
@@ -101,9 +89,7 @@ fun SettingsScreen(
                 onClick = viewModel::restoreDefaults,
             )
 
-            SectionHeader(stringResource(R.string.settings_about))
-            LinkRow(stringResource(R.string.settings_support), LinkTarget.Inside, onClick = onOpenSupport)
-            LinkRow(stringResource(R.string.settings_licences), LinkTarget.Inside, onClick = onOpenLicences)
+            AboutSection(onOpenSupport, onOpenLicences)
 
             // A source-set seam, not `if (BuildConfig.DEBUG)`: a release build compiles a no-op.
             DebugSettings()
