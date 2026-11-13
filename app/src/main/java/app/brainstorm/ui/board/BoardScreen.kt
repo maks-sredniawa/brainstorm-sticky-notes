@@ -12,14 +12,19 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -34,8 +39,10 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -43,6 +50,7 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -60,9 +68,11 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
@@ -83,6 +93,7 @@ import app.brainstorm.ui.appViewModelExtras
 import kotlin.time.Duration.Companion.milliseconds
 
 private val NOTE_MAX_HEIGHT = 240.dp
+private val SHORT_WINDOW = 480.dp
 private val KEYBOARD_GONE_AFTER = 500.milliseconds
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -102,29 +113,36 @@ fun BoardScreen(
     BackHandler(enabled = editing != null, onBack = viewModel::back)
     val snackbarHostState = remember { SnackbarHostState() }
     UndoSnackbar(state.undo, snackbarHostState, viewModel::undo, viewModel::undoWindowClosed)
+    val window = boardWindow()
+    LaunchedEffect(window) { viewModel.windowChanged(window) }
 
     Scaffold(
         modifier = modifier,
         topBar = {
-            TopAppBar(
-                title = {
-                    if (board != null) Text(board.name.ifEmpty { stringResource(R.string.board_name_default) })
-                },
-                actions = {
-                    IconButton(
-                        onClick = {
-                            viewModel.back()
-                            onOpenSettings()
-                        },
-                    ) {
-                        Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.settings_title))
-                    }
-                },
-            )
+            if (!state.hideAppBar) {
+                TopAppBar(
+                    title = {
+                        if (board != null) Text(board.name.ifEmpty { stringResource(R.string.board_name_default) })
+                    },
+                    actions = {
+                        IconButton(
+                            onClick = {
+                                viewModel.back()
+                                onOpenSettings()
+                            },
+                        ) {
+                            Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.settings_title))
+                        }
+                    },
+                )
+            }
         },
+        contentWindowInsets =
+            ScaffoldDefaults.contentWindowInsets.union(WindowInsets.displayCutout.only(WindowInsetsSides.Top)),
     ) { insets ->
         val density = LocalDensity.current
-        val viewport = animatedViewport(state.viewport)
+        val viewport = animatedViewport(state.viewport, state.appBarShift)
+        val withoutAppBar = state.hideAppBar
         Box(
             modifier =
                 Modifier
@@ -133,9 +151,8 @@ fun BoardScreen(
                     .clipToBounds()
                     .background(MaterialTheme.colorScheme.surfaceContainerLow)
                     .onSizeChanged {
-                        with(
-                            density,
-                        ) { viewModel.boardResized(BoardSize(it.width.toDp().value, it.height.toDp().value)) }
+                        val size = with(density) { BoardSize(it.width.toDp().value, it.height.toDp().value) }
+                        viewModel.boardResized(size, withoutAppBar)
                     },
         ) {
             ImeProbe(Modifier.matchParentSize())
@@ -154,6 +171,7 @@ fun BoardScreen(
                         field = viewModel.editorText,
                         note = editing,
                         viewport = viewport,
+                        rowBeside = state.hideAppBar,
                         onEnter = viewModel::enter,
                         onEnterTyped = viewModel::enterTyped,
                         onDelete = viewModel::delete,
@@ -235,12 +253,31 @@ private fun UndoSnackbar(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun animatedViewport(target: BoardViewport): BoardViewport {
+private fun boardWindow(): BoardWindow {
+    val height =
+        with(LocalDensity.current) {
+            LocalWindowInfo.current.containerSize.height
+                .toDp()
+        }
+    return BoardWindow(
+        short = height < SHORT_WINDOW,
+        appBarHeight = TopAppBarDefaults.TopAppBarExpandedHeight.value,
+        besideRowWidth = (Spacing.tight + LocalMinimumInteractiveComponentSize.current).value,
+    )
+}
+
+/** The app bar's shift is left out of the spring, so the Board under the finger does not move when it hides. */
+@Composable
+private fun animatedViewport(
+    target: BoardViewport,
+    appBarShift: Float,
+): BoardViewport {
     val noOvershoot = spring<Float>(dampingRatio = Spring.DampingRatioNoBouncy)
     val panX by animateFloatAsState(target.panX, noOvershoot, label = "panX")
-    val panY by animateFloatAsState(target.panY, noOvershoot, label = "panY")
-    return BoardViewport(panX, panY, target.zoom)
+    val panY by animateFloatAsState(target.panY + appBarShift, noOvershoot, label = "panY")
+    return BoardViewport(panX, panY - appBarShift, target.zoom)
 }
 
 /** Behind every Note, so a tap on a Note or on the tip's card never reaches the Board. */
@@ -306,17 +343,18 @@ private fun NoteEditor(
     field: TextFieldState,
     note: NoteInEdit,
     viewport: BoardViewport,
+    rowBeside: Boolean,
     onEnter: () -> Unit,
     onEnterTyped: () -> Unit,
     onDelete: () -> Unit,
     onMeasured: (Float) -> Unit,
-    onRowMeasured: (Float) -> Unit,
+    onRowMeasured: (BoardSize) -> Unit,
 ) {
     val focus = remember { FocusRequester() }
     val currentOnEnterTyped by rememberUpdatedState(onEnterTyped)
     val newlineAsEnter = remember { NewlineAsEnter { currentOnEnterTyped() } }
     val label = stringResource(R.string.note_text)
-    Column(Modifier.onBoard(note.position, viewport)) {
+    NoteAndRow(rowBeside, Modifier.onBoard(note.position, viewport)) {
         NoteSurface(note.colour, onMeasured) {
             val textColour = LocalContentColor.current
             BasicTextField(
@@ -339,7 +377,7 @@ private fun NoteEditor(
                 onKeyboardAction = { onEnter() },
             )
         }
-        EditingRow(onDelete, onRowMeasured)
+        EditingRow(onDelete, onRowMeasured, if (rowBeside) rowGapBeside else rowGapUnder)
     }
     val keyboard = LocalSoftwareKeyboardController.current
     // A field that already has focus does not bring a hidden keyboard back by itself.
@@ -349,16 +387,38 @@ private fun NoteEditor(
     }
 }
 
+private val rowGapUnder = PaddingValues(top = Spacing.tight)
+private val rowGapBeside = PaddingValues(start = Spacing.tight)
+
+/** One layout for both places, so the text field keeps its focus if the row moves mid-edit. */
+@Composable
+private fun NoteAndRow(
+    rowBeside: Boolean,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    Layout(content, modifier) { measurables, constraints ->
+        val (note, row) = measurables.map { it.measure(constraints.copy(minWidth = 0, minHeight = 0)) }
+        val width = if (rowBeside) note.width + row.width else maxOf(note.width, row.width)
+        val height = if (rowBeside) maxOf(note.height, row.height) else note.height + row.height
+        layout(width, height) {
+            note.placeRelative(0, 0)
+            if (rowBeside) row.placeRelative(note.width, 0) else row.placeRelative(0, note.height)
+        }
+    }
+}
+
 @Composable
 private fun EditingRow(
     onDelete: () -> Unit,
-    onMeasured: (Float) -> Unit,
+    onMeasured: (BoardSize) -> Unit,
+    gap: PaddingValues,
 ) {
     val density = LocalDensity.current
     Row(
         Modifier
-            .onSizeChanged { with(density) { onMeasured(it.height.toDp().value) } }
-            .padding(top = Spacing.tight),
+            .onSizeChanged { with(density) { onMeasured(BoardSize(it.width.toDp().value, it.height.toDp().value)) } }
+            .padding(gap),
     ) {
         FilledTonalIconButton(onClick = onDelete) {
             Icon(Icons.Outlined.Delete, contentDescription = stringResource(R.string.note_delete))

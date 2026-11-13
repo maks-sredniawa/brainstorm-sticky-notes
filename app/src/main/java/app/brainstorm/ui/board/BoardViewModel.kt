@@ -40,11 +40,24 @@ private fun viewportOf(
     pan: BoardPoint?,
 ) = BoardViewport(pan?.x ?: board?.panX ?: 0f, pan?.y ?: board?.panY ?: 0f, board?.zoom ?: 1f)
 
+/** [pan] is held as if the app bar were shown, so the bar hiding moves nothing on screen. */
+private fun drawnViewport(
+    board: Board?,
+    pan: BoardPoint?,
+    window: BoardWindow,
+    editing: Boolean,
+): BoardViewport {
+    val anchor = viewportOf(board, pan)
+    return anchor.copy(panY = anchor.panY - window.appBarShift(editing, anchor.zoom))
+}
+
 data class BoardUiState(
     val board: Board? = null,
     val notes: List<Note> = emptyList(),
     val viewport: BoardViewport = BoardViewport(0f, 0f, 1f),
+    val appBarShift: Float = 0f,
     val editing: NoteInEdit? = null,
+    val hideAppBar: Boolean = false,
     val showTipAsk: Boolean = false,
     val showAddNote: Boolean = false,
     val showEmptyHint: Boolean = false,
@@ -64,13 +77,16 @@ internal fun boardUiState(
     chain: ChainState,
     pan: BoardPoint?,
     tipAsk: Boolean,
+    window: BoardWindow = BoardWindow(),
 ): BoardUiState {
     val edited = chain.editing
     val offered = board != null && notes != null && edited == null
+    val viewport = drawnViewport(board, pan, window, edited != null)
     return BoardUiState(
         board = board,
         notes = notes.orEmpty().filter { it.id != edited?.id },
-        viewport = viewportOf(board, pan),
+        viewport = viewport,
+        appBarShift = window.appBarShift(edited != null, viewport.zoom),
         editing =
             edited?.let { note ->
                 NoteInEdit(
@@ -79,6 +95,7 @@ internal fun boardUiState(
                     notes?.find { it.id == note.id }?.colour ?: NoteColour.DEFAULT,
                 )
             },
+        hideAppBar = window.hidesAppBar(edited != null),
         showTipAsk = tipAsk && edited == null,
         showAddNote = offered,
         showEmptyHint = offered && notes?.isEmpty() == true,
@@ -112,9 +129,11 @@ class BoardViewModel(
 
     // In memory only: phase-1.md, "What is in, and what is deliberately not".
     private val pan = MutableStateFlow<BoardPoint?>(null)
+    private val window = MutableStateFlow(BoardWindow())
     private var boardSize: BoardSize? = null
+    private var boardSizeWithoutAppBar = false
     private var editorHeight: Float? = null
-    private var editingRowHeight = 0f
+    private var editingRow = BoardSize(0f, 0f)
     private var snackbarHeight = 0f
     private val measuredHeights = mutableMapOf<String, Float>()
 
@@ -127,8 +146,15 @@ class BoardViewModel(
     private val tipAskAnswerable = combine(tipAskDueNow, tipJar.offers) { due, offers -> due && offers.isNotEmpty() }
 
     val state: StateFlow<BoardUiState> =
-        combine(board, notes, editor.state, pan, tipAskAnswerable, ::boardUiState)
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), BoardUiState())
+        combine(board, notes, editor.state, combine(pan, window, ::Pair), tipAskAnswerable) {
+            board,
+            notes,
+            chain,
+            (pan, window),
+            tipAsk,
+            ->
+            boardUiState(board, notes, chain, pan, tipAsk, window)
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), BoardUiState())
 
     init {
         viewModelScope.launch { openBoardId.value = repository.boardToOpen().id }
@@ -155,7 +181,7 @@ class BoardViewModel(
 
     fun plus() {
         val boardId = board.value?.id ?: return
-        val size = boardSize ?: return
+        val size = box() ?: return
         carry(ChainEvent.Plus(boardId, viewport().visibleCentre(size), occupied(), visibleRight()))
     }
 
@@ -182,8 +208,17 @@ class BoardViewModel(
 
     fun keyboardHidden(whileEditing: String?) = carry(ChainEvent.KeyboardHidden(whileEditing))
 
-    fun boardResized(size: BoardSize) {
+    fun windowChanged(changed: BoardWindow) {
+        window.value = changed
+        panToEdited()
+    }
+
+    fun boardResized(
+        size: BoardSize,
+        withoutAppBar: Boolean,
+    ) {
         boardSize = size
+        boardSizeWithoutAppBar = withoutAppBar
         panToEdited()
     }
 
@@ -201,8 +236,8 @@ class BoardViewModel(
         panToEdited()
     }
 
-    fun editingRowMeasured(height: Float) {
-        editingRowHeight = height
+    fun editingRowMeasured(size: BoardSize) {
+        editingRow = size
         panToEdited()
     }
 
@@ -216,12 +251,20 @@ class BoardViewModel(
         panToEdited()
     }
 
-    private fun viewport() = viewportOf(board.value, pan.value)
+    private fun editing() = editor.state.value.editing != null
 
-    private fun visibleRight(): Float {
-        val viewport = viewport()
-        return viewport.panX + (boardSize?.width ?: 0f) / viewport.zoom
+    private fun viewport() = drawnViewport(board.value, pan.value, window.value, editing())
+
+    /** The box as it is now: a resize can arrive a frame after the app bar shows or hides. */
+    private fun box(): BoardSize? {
+        val measured = boardSize ?: return null
+        val bar = window.value.appBarHeight
+        val hidden = window.value.hidesAppBar(editing())
+        val growth = (if (hidden) bar else 0f) - (if (boardSizeWithoutAppBar) bar else 0f)
+        return measured.copy(height = measured.height + growth)
     }
+
+    private fun visibleRight(): Float = viewport().chainRowEnd(boardSize?.width ?: 0f, window.value)
 
     private fun editedRect(note: EditedNote): BoardRect {
         val (x, y) = note.position
@@ -240,11 +283,15 @@ class BoardViewModel(
 
     private fun panToEdited() {
         val edited = editor.state.value.editing ?: return
-        val size = boardSize ?: return
-        val withRow = editedRect(edited).let { it.copy(bottom = it.bottom + editingRowHeight) }
+        val size = box() ?: return
+        val beside = window.value.hidesAppBar(editing = true)
+        val withRow = editedRect(edited).withEditingRow(editingRow, beside)
         val uncovered = size.copy(height = size.height - snackbarHeight)
-        val shown = viewport().panToShow(withRow, uncovered, Spacing.base.value)
-        pan.value = BoardPoint(shown.panX, shown.panY)
+        val margin = if (beside) Spacing.tight else Spacing.base
+        val viewport = viewport()
+        val shown = viewport.panToShow(withRow, uncovered, margin.value)
+        val shift = window.value.appBarShift(editing = true, viewport.zoom)
+        pan.value = BoardPoint(shown.panX, shown.panY + shift)
     }
 
     companion object {
