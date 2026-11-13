@@ -119,7 +119,7 @@ default.
 The first release.
 ```
 
-**Polish** — 18/500:
+**Polish** — 17/500:
 
 ```
 Pierwsze wydanie.
