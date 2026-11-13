@@ -272,9 +272,11 @@ one meaning everywhere, and a second meaning only for edits would be a second ru
 - **The editing row** sits under the Note being edited: in this phase one icon button, *Delete note*
   (section 7). Phase 2 adds the Colour swatches beside it.
 
-**A tap on a Note does nothing in C.** The Board's tap target sits behind the Notes, so a tap on a
-Note, on the editor or on the tip's card never reaches it. Tap-to-edit is E's, with the snackbar
-that leaving an existing Note empty needs.
+**A tap on a Note edits it** (E). The Board's tap target sits behind the Notes, so a tap on a Note,
+on the editor or on the tip's card never reaches it; each `NoteCard` takes its own tap, with the same
+rule as the Board's that a drag is not a tap, and an `onClick` for TalkBack. *Built in E:* the
+editing row is a `FilledTonalIconButton` with the outlined delete icon, `Spacing.tight` under the
+Note, drawn and scaled with it.
 
 ## 5. Keeping the Note above the keyboard, and seeing the keyboard go
 
@@ -284,9 +286,10 @@ they already fit, nothing moves. If not, the viewport pans by the smallest amoun
 with one spacing step of margin (`Spacing.base`). The pan is animated with a spring that does not
 overshoot. ADR-0008's consequence asks for "steady rather than jumpy", and centring would move the
 Board on every Enter. The pan is held in the ViewModel, in memory only (section *What is in*).
-*As built in C:* the check covers the Note alone until E adds the editing row. It runs after every
-Chain event, every change of the editor's height and every change of the Board's box, which while
-the keyboard animates is every frame, so the spring follows the keyboard up. A Note taller than the
+*As built in C and E:* the check covers the Note and, from E, its editing row: the row's measured
+height is added under the Note. It runs after every Chain event, every change of the editor's or the
+row's height and every change of the Board's box, which while the keyboard animates is every frame,
+so the spring follows the keyboard up. A Note taller than the
 box keeps its bottom, where the typing is, in view (`panToShow`, `AutoPanTest`).
 
 **The keyboard being hidden ends the Chain**, read as `WindowInsets.isImeVisible` going from true to
@@ -305,6 +308,10 @@ the keyboard's own hide animation feels. Back and the hide key now end the Chain
 the keyboard goes, which nobody sees, because the keyboard is still sliding away. A tap on the Board
 inside that half second starts a new Chain on the still-open editor, so the editor shows the keyboard
 whenever the edited Note changes, and that show cancels the pending hide (`KeyboardHidesTest`).
+A tap in the window's last moments could still be lost, because the hide counted before the new
+Note's keyboard had risen and ended the new Chain. *Since E* each hide carries the Note that was
+edited when the keyboard went, and a hide that counts once another Note is edited does nothing
+(`ChainTest`, `KeyboardHidesTest`).
 
 **Back while editing** ends the Chain through a `BackHandler`. The first Back usually never reaches
 it, because the keyboard consumes it to hide itself. The hidden-keyboard edge then ends the Chain,
@@ -369,6 +376,14 @@ soft-deleted Note disappears from the Board the moment it is marked, and reappea
   and shows its own snackbar. A stack of undos would be a trash by another name, which ADR-0010
   rejected.
 
+*Built in E:* **Delete note** on a Note with text soft-deletes it as it stands, a new Note of this
+Chain included. On an empty Note it does what leaving would: a new one is dropped without a word,
+an existing one goes with its text from before the edit. The snackbar is `SnackbarDuration.Long`
+(10 s). Its host is not the `Scaffold`'s but the top of the column that holds the tip's card and `+`
+at the Board's bottom, so it sits above `+` rather than over it, and the Board's box already ends at
+the keyboard. While it shows, the auto-pan treats the box as ending at the snackbar's top: on the
+first build the snackbar covered the next edited Note's editing row (`urgent-api26`, S7). The process lifecycle reaches the ViewModel through `BoardViewModel`'s constructor.
+
 ## 8. `+` and the empty-state hint
 
 - **`+`** is a `FloatingActionButton` at the Board's bottom end, *Add a note*. It is the route for
@@ -420,6 +435,12 @@ already exists.
 - **`BoardUiStateTest`** (D) — the hint and `+` on an empty Board with nothing edited; the hint gone
   and `+` kept once a Note exists; neither while a Note is edited; no hint before the Notes load and
   nothing before the Board does. `BoardViewportTest` gains the visible centre `+` places around.
+  E adds the pending undo offered whether or not a Note is edited.
+- **E's additions to `ChainTest` and `KeyboardHidesTest`** — Delete soft-deletes a Note with text,
+  existing or new, with *Undo*; Delete on an emptied existing Note keeps its earlier text; Delete on a
+  blank new Note drops it; Delete closes an open window first, and does nothing while nothing is
+  edited. A hide that counts after the edited Note changed does nothing, and a hide carries what was
+  marked when the keyboard went, not when the window passed.
 - **`BoardRepositoryTest`** (instrumented, extended) — upsert inserts and then updates the same row;
   soft delete hides a Note from `observeNotes` and restore brings it back with its position and
   stacking order; hard delete removes it; the highest `stackOrder` counts a Note waiting for *Undo*,
@@ -458,6 +479,9 @@ already exists.
   conversation (R2) and the owner's call below.
 - **Undo is one deep** (section 7).
 - **The Colour stand-ins** from phase 0 stay until phase 2.
+- **The editing row in a short window** stays under the Note (E). Where it goes when there is no
+  room under the Note, beside it, waits on the app-bar decision (*Owner's call*), and so does the
+  row's reading in landscape.
 - **The selection toolbar is a separate window.** Long-pressing text in the editor opens the
   platform's copy-and-paste toolbar, which is a floating window of its own. It is system UI the user
   asked for, like Play's purchase sheet in ADR-0010, and R6 is taken without a long-press.
@@ -472,7 +496,8 @@ already exists.
 - **Hide the app bar while typing on a short window?** Open. A design review (Fable) recommends
   hiding it while a Note is edited when the window is under 480 dp tall, which is what would make
   the typed Note visible on `small-api30` in landscape (*Known gaps*). It changes ADR-0008's screen,
-  so it waits on the owner.
+  so it waits on the owner. It also decides where the editing row goes in a short window, beside
+  the Note rather than under it; E keeps the row under the Note everywhere.
 
 ## Readings
 
@@ -490,6 +515,16 @@ D's readings were taken 2026-11-13 on the D branch (R11, R12), one emulator per 
 centred and, without the tip's card, only as wide as `+`); it was moved to the bottom end and R11's
 placement half re-read on that build.
 
+E's readings were taken 2026-11-13 on the E branch (R3's late tap, R4(c), R5, R7, R10's undo half,
+R13, R14), one emulator per subagent on ports 5740–5748, with Gboard, on `c1e817e`. Both phones
+found the snackbar covering the editing row of a Note edited while it showed; the fix (`fa80a0f`,
+the auto-pan treats the box as ending at the snackbar) was re-read on `urgent-api26`, and R14's
+background close and one undo at a time on the head's `refactor:` build. `pixel-api36` could not be
+started `-read-only` beside another session's instance of it without the `-read-only` flag, so it
+ran from a copy of the AVD's `config.ini` in a scratch AVD home: the same image and hardware
+profile, a fresh data partition, and `show_ime_with_hard_keyboard 1` because that profile has
+`hw.keyboard=yes`. `$SCRATCH/e/` is that session's scratchpad.
+
 **`input text` leaves touch mode**, so after a Chain ended in a reading the Settings icon showed a
 focus ring on `aosp-api32` and `small-api30`. Typed by tapping the keyboard, nothing is focused after
 Back (`aosp-api32`); that is Android's keyboard-navigation focus, not the app's.
@@ -500,13 +535,15 @@ names the emulator on every command.
 | --- | --- | --- | --- |
 | R1 | Twenty Notes in one run, keyboard never hidden: `pixel-api36`, `small-api30` and `urgent-api26` × Gboard, and `aosp-api32` × AOSP (section 1: the only image here that carries it) | `adb shell input tap` on the Board, then twenty rounds of `input text` and `input tap` on the keyboard's action key (located per keyboard from a screenshot, section 1); `adb logcat -s ImeProbe`; then pull `brainstorm.db` with `-wal` and count the rows | **Pass on all four.** `pixel-api36` × Gboard, `small-api30` × Gboard, `urgent-api26` × Gboard, `aosp-api32` × AOSP: **0 hides** in twenty action-key Enters on each (ImeProbe: one show, then nothing until the deliberate Back); **20 live rows** `Idea01`…`Idea20` exactly as typed, `stackOrder` 0–19, no blank row, no line break, and no row for the blank 21st Note. Action key: Gboard `→|` at (994,2203) on API 36, (662,1130) on API 30, (993,1703) on API 26; AOSP `>` at (998,2113). Evidence: `<phone>/r1-imeprobe*.txt`, `<phone>/db-r1/` |
 | R2 | The Note being typed is never under the keyboard | after each Enter: the editor's bounds from `uiautomator dump` against the keyboard's frame from `dumpsys window windows` | **Pass in portrait on all four**: the focused editor's bottom against the keyboard's top after every Enter — `pixel-api36` 1510 < 1541 from Enter 3 on, `small-api30` 656 < 686, `urgent-api26` 1022 < 1053, `aosp-api32` 1395 < 1428 — and its top never above the Board's. **Fail in landscape on `small-api30`**: with Gboard up the Board is 48 px tall (1280 × 48), a Note does not fit, and the typed text cannot be seen. Not fixable inside the Board (see *Known gaps*). `pixel-api36` and `urgent-api26` landscape: the Note's bottom stays above the keyboard, its top under the app bar. Evidence: `<phone>/r*-per-enter.txt`, `small-api30/r10-4-landscape-rot03.png` |
-| R3 | Hiding the keyboard ends the Chain, by Back and by the keyboard's hide key, on API 36 and on API 26 | `input keyevent KEYCODE_BACK` mid-Chain; then a new Chain ended with the hide key; `ImeProbe`, then `uiautomator dump` shows no focused field, and an empty Note left behind has no row | **Pass.** One Back ends the Chain on `pixel-api36`, `urgent-api26` and `aosp-api32`: `visible=false`, no `EditText` in the dump, `Back1` live, no row for the blank Note. The hide key: Gboard's ⌄ at (70,2361) on API 36 does the same, and an emptied Note (`x`, then Delete) leaves no row; Gboard 6.2 on API 26 and the AOSP keyboard have no hide key of their own, so the navigation bar's down chevron was read instead, with the same result. Re-read after the 500 ms hide window on `small-api30` (Back). A tap on the Board 132–286 ms after Back's hide (`input keyevent 4 & sleep 0.3; input tap …`) starts a new Chain with the keyboard back on `small-api30`; on the build before the keyboard-return fix the same tap was swallowed and no editor remained. Evidence: `<phone>/r3*`, `thread1-small-api30/` |
-| R4 | A process death mid-Chain keeps the text, and leaves no blank Note | type a Note, then `adb shell 'run-as <pkg> kill -9 $(pidof <pkg>)'`, start the app, pull the database with `-wal`; again after clearing a new Note and after clearing an existing one, without leaving it: no live row with blank text | **Pass (a) and (b) on `small-api30` and `urgent-api26`; (c) not readable in C.** (a) `Keep01` typed, no Enter, killed: the row is live after the restart, keyboard down. (b) `Gone` typed (row written), emptied with four Deletes, killed: after the restart no live blank row and no row for that Note. (c) needs tap-to-edit, which is E's. `run-as … kill -9` works on API 26; on the `small-api30` user build it prints `kill: unknown pid`, so `am force-stop` was the kill there. The restart resets the pan to the stored one, so a Note typed far down is off screen until phase 2's pan (*Known gaps*). Evidence: `<phone>/r4*`, `<phone>/db-r4*/` |
-| R5 | A kill during the undo window leaves no deleted Note after the next start | delete a Note, kill as in R4 inside the snackbar's window, start, pull with `-wal`: no row with `deletedAt`, the Note gone | *(…)* |
+| R3 | Hiding the keyboard ends the Chain, by Back and by the keyboard's hide key, on API 36 and on API 26 | `input keyevent KEYCODE_BACK` mid-Chain; then a new Chain ended with the hide key; `ImeProbe`, then `uiautomator dump` shows no focused field, and an empty Note left behind has no row | **Pass.** One Back ends the Chain on `pixel-api36`, `urgent-api26` and `aosp-api32`: `visible=false`, no `EditText` in the dump, `Back1` live, no row for the blank Note. The hide key: Gboard's ⌄ at (70,2361) on API 36 does the same, and an emptied Note (`x`, then Delete) leaves no row; Gboard 6.2 on API 26 and the AOSP keyboard have no hide key of their own, so the navigation bar's down chevron was read instead, with the same result. Re-read after the 500 ms hide window on `small-api30` (Back). A tap on the Board 132–286 ms after Back's hide (`input keyevent 4 & sleep 0.3; input tap …`) starts a new Chain with the keyboard back on `small-api30`; on the build before the keyboard-return fix the same tap was swallowed and no editor remained. **E: a tap late in the window** (`input keyevent 4; sleep d; input tap …` with d = 0.30, 0.38, 0.42, 0.46, 0.49 s, then `input text TapN`) opens a focused Note with the keyboard up in all five rounds on `pixel-api36` and `urgent-api26`, and `Late1`–`5` and `Tap1`–`5` are live. Evidence: `<phone>/r3*`, `thread1-small-api30/`, `$SCRATCH/e/<phone>/s11-*` |
+| R4 | A process death mid-Chain keeps the text, and leaves no blank Note | type a Note, then `adb shell 'run-as <pkg> kill -9 $(pidof <pkg>)'`, start the app, pull the database with `-wal`; again after clearing a new Note and after clearing an existing one, without leaving it: no live row with blank text | **Pass (a) and (b) on `small-api30` and `urgent-api26`; (c) pass on `pixel-api36` and `urgent-api26` (E).** (a) `Keep01` typed, no Enter, killed: the row is live after the restart, keyboard down. (b) `Gone` typed (row written), emptied with four Deletes, killed: after the restart no live blank row and no row for that Note. (c) `Empty1` tapped and emptied with `MOVE_END` and ten Deletes, not left, killed: before the restart its row is live with blank text, after it no live blank row and no `Empty1` row (`$SCRATCH/e/<phone>/s10-*`). `run-as … kill -9` works on API 26 and on the E reading's `pixel-api36`; on the `small-api30` user build it prints `kill: unknown pid`, so `am force-stop` was the kill there. The restart resets the pan to the stored one, so a Note typed far down is off screen until phase 2's pan (*Known gaps*). Evidence: `<phone>/r4*`, `<phone>/db-r4*/` |
+| R5 | A kill during the undo window leaves no deleted Note after the next start | delete a Note, kill as in R4 inside the snackbar's window, start, pull with `-wal`: no row with `deletedAt`, the Note gone | **Pass on `pixel-api36` and `urgent-api26`.** `KillMe` deleted from the editing row and killed with `run-as … kill -9` within 2 s, app in the foreground: pulled before the restart its row carries `deletedAt`, so the kill landed inside the window; after the restart no row has `deletedAt`, `KillMe` is gone and not on the Board. Evidence: `$SCRATCH/e/<phone>/s9-*` |
 | R6 | No window but the Board's at any point | `dumpsys window windows` at each step of R1 and R3: only `MainActivity`, the keyboard and system bars | **Pass on all four**, at the start, after Enters 10 and 20, after Back, and at every step of R3, R4, R9 and R10: only `MainActivity`, `InputMethod` and system windows (status and navigation bars, screen decor, launcher, wallpaper). Evidence: `<phone>/*windows*.txt` |
-| R7 | *Undo* returns a Note to its place and stacking order | delete a Note under another, *Undo*, `uiautomator dump` bounds and the row's `stackOrder` before and after | *(…)* |
-| R8 | The instrumented and unit tests pass | `./gradlew test connectedDebugAndroidTest` | **C: pass.** `testDebugUnitTest` 100 tests, 0 failures (C adds `NewlineTransformationTest`, `TravellingEditorTest`, `AutoPanTest`, `NoteWriterTest`); `connectedDebugAndroidTest` on `pixel-api36` 11 tests, 0 failures. Re-read after E |
+| R7 | *Undo* returns a Note to its place and stacking order | delete a Note under another, *Undo*, `uiautomator dump` bounds and the row's `stackOrder` before and after | **Pass on `pixel-api36` and `urgent-api26`.** A Note overlapped by a later one, tapped on its uncovered part, deleted: the snackbar shows, the row has `deletedAt`, the Note above stays drawn. After *Undo* its bounds are the ones before (`pixel-api36` text [237,859][615,922]; `urgent-api26` [256,590][676,716]), it is drawn under the later Note again, and `x`, `y` and `stackOrder` are unchanged (82.29, 201.14, 0; 97.52, 140.57, 1). Leaving an emptied existing Note (section 7) shows the snackbar with the row marked and its text still the old one, and *Undo* returns it with that text. Evidence: `$SCRATCH/e/<phone>/s4*`, `s5*` |
+| R8 | The instrumented and unit tests pass | `./gradlew test connectedDebugAndroidTest` | **C: pass.** `testDebugUnitTest` 100 tests, 0 failures (C adds `NewlineTransformationTest`, `TravellingEditorTest`, `AutoPanTest`, `NoteWriterTest`); `connectedDebugAndroidTest` on `pixel-api36` 11 tests, 0 failures. **E: pass.** `testDebugUnitTest` 119 tests, 0 failures (E adds to `ChainTest`, `KeyboardHidesTest` and `BoardUiStateTest`); `connectedDebugAndroidTest` on `pixel-api37` 11 tests, 0 failures |
 | R9 | A hardware Enter chains through the newline fallback | ten rounds of `input text` and `input keyevent KEYCODE_ENTER` on `pixel-api36`; `uiautomator dump` and the pulled rows show ten Notes with no line breaks | **Pass on `pixel-api36` × Gboard and `aosp-api32` × AOSP**: ten `input text HardNN` + `input keyevent KEYCODE_ENTER`, 0 hides, `Hard01`…`Hard10` live, 0 rows with a line break. Evidence: `<phone>/r9-*`, `<phone>/db-r9/` |
-| R10 | A rotation keeps the text, and an open undo window | mid-Chain: `adb shell settings put system accelerometer_rotation 0`, then `user_rotation 1`; `uiautomator dump` for the text and whether a field is focused, `ImeProbe` for the keyboard, and whether Enter still chains. Then delete a Note, rotate back inside the snackbar's window, *Undo*, pull with `-wal`: the row is live | **Text: pass on `pixel-api36`, `small-api30`, `urgent-api26`.** Mid-Chain (`Rot01`, Enter, `Rot02`), `user_rotation 1`: the editor comes back with `Rot02`, focused, keyboard up, and Enter keeps chaining (`Rot03`); rotating back keeps it going; `Rot01`–`Rot03` live after Back. On `small-api30` the first reading **failed**: the keyboard blinked during the rotation and the Chain ended (text kept). Fixed with the 500 ms window (section 5) and re-read on `small-api30`: Chain kept through both rotations, `Rot01`–`Rot03` live, no blank row. The undo half is E's. Evidence: `<phone>/r10-*`, `dev/small/` |
+| R10 | A rotation keeps the text, and an open undo window | mid-Chain: `adb shell settings put system accelerometer_rotation 0`, then `user_rotation 1`; `uiautomator dump` for the text and whether a field is focused, `ImeProbe` for the keyboard, and whether Enter still chains. Then delete a Note, rotate back inside the snackbar's window, *Undo*, pull with `-wal`: the row is live | **Text: pass on `pixel-api36`, `small-api30`, `urgent-api26`.** Mid-Chain (`Rot01`, Enter, `Rot02`), `user_rotation 1`: the editor comes back with `Rot02`, focused, keyboard up, and Enter keeps chaining (`Rot03`); rotating back keeps it going; `Rot01`–`Rot03` live after Back. On `small-api30` the first reading **failed**: the keyboard blinked during the rotation and the Chain ended (text kept). Fixed with the 500 ms window (section 5) and re-read on `small-api30`: Chain kept through both rotations, `Rot01`–`Rot03` live, no blank row. **Undo half: pass on `pixel-api36` and `urgent-api26` (E).** A Note deleted, `user_rotation 1` inside the window: the snackbar is shown again in landscape, *Undo* there makes the row live, and after rotating back a tap on the Board opens a Note that is typed and saved. Evidence: `<phone>/r10-*`, `dev/small/`, `$SCRATCH/e/<phone>/s6*` |
 | R11 | `+` places a Note at the nearest free Slot with the keyboard up, and Enter chains from it, on an empty Board and on a crowded centre (D) | fresh install; tap *Add a note*, three rounds of `input text` and the action key, Back; then three times `+`, `input text`, Back; `uiautomator dump` after each step, `ImeProbe`, pull `brainstorm.db` with `-wal` | **Pass on `pixel-api36` and `urgent-api26`.** On the empty Board `Plus01` lands on the Slot holding the Board's centre before the keyboard rises: (176, 336) on `pixel-api36` (centre 205.7, 390.7 dp), (176, 224) on `urgent-api26` (205.7, 297.7). One keyboard show and no hide through two Enters; `Plus02` and `Plus03` follow down the same column, since a 411 dp Board leaves `rowSlots` 1 (section 8). With the centre taken, `Centre01`–`03` each open with the keyboard up on the free Slot nearest the visible centre, worked by hand from `nearestFreeSlot` against the in-memory pan, and no two Notes overlap. Six live rows exactly as typed, every `+` Note on the 176 × 112 grid, no blank row. On the first build `+` sat at the bottom centre; after the fix it is 16 dp from the Board's right and bottom edges on both (`pixel-api36` [891,2172][1038,2319], `urgent-api26` [891,1605][1038,1752]), and a tap on it still opens a Note with the keyboard up. Evidence: `<phone>/d3-*`, `<phone>/d4-*`, `<phone>/db-d5/`, `<phone>-fix/r-d1*`, `<phone>-fix/r-d2*` |
 | R12 | The empty-state hint shows on an empty Board and goes once a Note exists; `+` is not shown while a Note is edited (D) | `uiautomator dump` on a fresh install, while editing a `+` Note, after Back from it left blank, and after Back from typed Notes; `pm clear` and `cmd locale set-app-locales … pl` for the Polish copy (API 33+) | **Pass on `pixel-api36` and `urgent-api26`.** *Tap anywhere to add a note* is centred on the empty Board; while a Note is edited neither the hint nor *Add a note* is in the dump, after every Enter too; Back from a blank `+` Note drops it and brings both back; once a Note exists `+` returns and the hint stays gone. Polish on `pixel-api36`: *Dotknij w dowolnym miejscu, aby dodać karteczkę* on two centred lines, unclipped, and *Dodaj karteczkę* on `+`. Evidence: `<phone>/d1-*`, `<phone>/d2-*`, `pixel-api36/d6-pl-empty.*` |
+| R13 | A tap on a Note edits it, with the Note and its editing row above the keyboard, and Enter chains from it (E) | tap a Note low on the Board; `uiautomator dump` for the editor and *Delete note*, `dumpsys window windows` for the keyboard's top; `input text`, Back, pull with `-wal`; tap it again and the action key | **Pass on `pixel-api36` and `urgent-api26`.** The editor holds the Note's text, focused, keyboard up, *Delete note* under it: `pixel-api36` editor bottom 1363 and button bottom 1468 above the keyboard's 1541; `urgent-api26` 875 and 1001 above 1053; the editor's top below the app bar on both. A typed `X` saves `LowCX`. The action key opens the next Note in the Chain anchored at the edited one: to its right on `urgent-api26` (x + 176, same y); below it on `pixel-api36`, where the Note at x 82 dp leaves `rowSlots` 1 (section 2), and to the right from a Note at x 23 dp. **The first build failed one case on both:** a Note edited while a snackbar showed had its editing row under the snackbar, and *Delete note* left the dump. Fixed (the auto-pan stops at the snackbar's top) and re-read twice on `urgent-api26`: button bottom 769, snackbar top 853, keyboard top 1053, and a Note at y 936 panned up to 548. Evidence: `$SCRATCH/e/<phone>/s3*`, `$SCRATCH/e/<phone>/s7*`, `$SCRATCH/e/urgent-api26-fix/r*` |
+| R14 | The undo window closes when the snackbar goes or the app goes to the background, and holds one deletion (E) | delete, wait 13 s; delete, Home within 2 s, wait 3 s; delete one Note, then another within 3 s; pull with `-wal` after each | **Pass on `pixel-api36` and `urgent-api26`.** The snackbar lasts about 10 s (present at 9.7 s, gone at 11.2 s on `urgent-api26`) and then the row is gone. Home inside the window: the row is gone 3 s later. A second deletion hard-deletes the first Note and marks the second, and *Undo* brings back only the second. Re-read on the head's build on `urgent-api26` (`HomeA` then `HomeB` deleted 2.5 s apart: `HomeA` gone, `HomeB` marked; Home: `HomeB` gone). Evidence: `$SCRATCH/e/<phone>/s7*`, `s8*`, `$SCRATCH/e/self-4dd4697/` |
