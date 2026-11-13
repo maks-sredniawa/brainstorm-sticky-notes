@@ -21,9 +21,10 @@ was extracted from and the first app built from it settled on exactly this split
   tables and one default Board; the tip's ask moved to the Board; *Restore to default* made
   undoable; Brainstorm's palette and mark
 - [ ] **Phase P** — The pipeline: repository setup, upload key, Play entry, secrets, a green internal upload
-- [ ] **Phase 1** — The Chain on one Board (ADR-0008): tap or `+` to place a Note, type on it,
+- [x] **Phase 1** — The Chain on one Board (ADR-0008): tap or `+` to place a Note, type on it,
   Enter commits and opens the next, the Board pans above the keyboard, every keystroke saved, tap a
-  Note to edit, delete it from its editing row or by clearing it, with undo (ADR-0010)
+  Note to edit, delete it from its editing row or by clearing it, with undo (ADR-0010). Built; the
+  readings are in [`phase-1.md`](phase-1.md)
 - [ ] **Phase 2** — Arranging (ADR-0009): pan, pinch zoom, long-press to drag, Colours
 - [ ] **Phase 3** — Several Boards: the Board list from the Board's top bar, a new Board opens
   straight onto an empty surface, names edited in place, delete with undo ← **the door: closed
@@ -149,7 +150,7 @@ keyboard's own hide key, ends the Chain like Back; process death mid-Chain keeps
 no blank Note; a kill during the undo window leaves no deleted Note after the next start; a rotation
 keeps the text and an open undo window; no window but the Board's appears at any point
 (`dumpsys window`). Tests: Slot placement never overlaps a Note and wraps under the Chain's first
-Note at the row width it is given. Being built: [`phase-1.md`](phase-1.md).
+Note at the row width it is given. Built: [`phase-1.md`](phase-1.md).
 
 ## Phase 2 — Arranging
 
