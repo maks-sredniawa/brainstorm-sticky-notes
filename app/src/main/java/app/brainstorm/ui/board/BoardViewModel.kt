@@ -2,13 +2,12 @@ package app.brainstorm.ui.board
 
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.snapshotFlow
-import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
+import androidx.lifecycle.eventFlow
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -28,6 +27,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
@@ -93,7 +93,7 @@ class BoardViewModel(
     private val tipJar: TipJar,
     private val installedAt: Instant,
     noteWriter: NoteWriter,
-    private val appLifecycle: Lifecycle,
+    appLifecycle: Lifecycle,
 ) : ViewModel() {
     private val openBoardId = MutableStateFlow<String?>(null)
     private val editor = TravellingEditor(noteWriter::send)
@@ -130,25 +130,18 @@ class BoardViewModel(
         combine(board, notes, editor.state, pan, tipAskAnswerable, ::boardUiState)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), BoardUiState())
 
-    // The app's ON_STOP, not the screen's: a rotation stops the Activity without leaving the app (ADR-0010).
-    private val closeUndoWindowInBackground =
-        object : DefaultLifecycleObserver {
-            override fun onStop(owner: LifecycleOwner) {
-                editor.state.value.pendingUndo
-                    ?.let(::undoWindowClosed)
-            }
-        }
-
     init {
         viewModelScope.launch { openBoardId.value = repository.boardToOpen().id }
         // Prices are fetched only once the ask could be shown; settling tips binds Play anyway.
         viewModelScope.launch { if (tipAskDueNow.first()) tipJar.refresh() }
         viewModelScope.launch { snapshotFlow { editor.field.text.toString() }.collect { editor.saveTyped() } }
-        appLifecycle.addObserver(closeUndoWindowInBackground)
-    }
-
-    override fun onCleared() {
-        appLifecycle.removeObserver(closeUndoWindowInBackground)
+        // The app's ON_STOP, not the screen's: a rotation stops the Activity without leaving the app (ADR-0010).
+        viewModelScope.launch {
+            appLifecycle.eventFlow.filter { it == Lifecycle.Event.ON_STOP }.collect {
+                editor.state.value.pendingUndo
+                    ?.let(::undoWindowClosed)
+            }
+        }
     }
 
     fun answerTipAsk() {
