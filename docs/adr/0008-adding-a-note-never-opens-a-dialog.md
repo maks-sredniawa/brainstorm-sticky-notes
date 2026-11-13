@@ -54,3 +54,35 @@ own unit tests.
   a newline arriving in the text, and phase 1 reads it on Gboard and the AOSP keyboard.
 - Auto-panning means the Board moves under the user while they type, which phase 1 has to make feel
   steady rather than jumpy.
+
+## Amendment, 2026-11-13: what phase 1 settled
+
+Built and read in [`phase-1.md`](../phase-1.md); the readings and their commands are there.
+
+- **The editor travels.** One text field serves the whole Board: when Enter moves the Chain on, the
+  field is cleared and drawn at the next Note's place, so focus never changes hands. The gate's
+  verdict 1: in ten Enters it never hid the keyboard on Gboard (API 36, 30 and 26) or on the AOSP
+  keyboard (API 32), where a field per Note hid it once on API 36 (section 1).
+- **The action key each keyboard shows** for `ImeAction.Next`: Gboard its Next key (→|), the AOSP
+  keyboard a round key with a `>` chevron. Both reach the editor as a keyboard action. **A hardware
+  Enter** arrives as a typed line break, and the newline fallback chains on it with the keyboard up.
+  A third-party or vendor keyboard that restarts its input on a cleared field is still possible;
+  no emulator carries one.
+- **Enter on an empty Note does nothing**, a new blank one or an existing one the user emptied; the
+  Note is left by a tap elsewhere, Back or a hidden keyboard. The owner's call: a second Enter
+  ending the Chain would be a new rule, and a stray double Enter would close the keyboard mid-run.
+- **A hidden keyboard ends the Chain only when no show follows within 500 ms.** A rotation blinks
+  the keyboard (`small-api30`), and without the window it ended a Chain nobody ended. The window
+  is shorter than the keyboard's own slide away, so Back still feels immediate.
+- **"Zooms to at least 1× while a Note is typed" moves to phase 2**, with the pinch: until then
+  nothing can set a zoom other than 1, so no phase 1 reading could exercise it. The Board's auto-pan
+  stands, moving by the least that brings the Note and its editing row above the keyboard.
+- **Tap a Note to edit it**: it opens with its text and the keyboard up, and Enter chains from it,
+  the Chain anchored at that Note. **Delete note** in the editing row soft-deletes it with *Undo*
+  (ADR-0010), as leaving an existing Note empty does, with the text it had before the edit.
+
+**Still open, and not decided here:** whether the top app bar hides while a Note is typed on a short
+window (the typed Note cannot be seen on a 48 px Board in landscape), where the editing row goes
+when there is no room under the Note, the editing row's styling, and whether a Chain's grid extends
+to the left of its first Note. Each waits on the owner and gets its own change (*Owner's call* and
+*Known gaps* in `phase-1.md`).
