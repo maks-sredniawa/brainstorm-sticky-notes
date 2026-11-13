@@ -1,0 +1,53 @@
+package app.brainstorm.ui.board
+
+import app.brainstorm.data.Board
+import app.brainstorm.data.Note
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class BoardUiStateTest {
+    private val board = Board(id = "board")
+    private val note = Note(id = "n", boardId = "board", text = "Idea", x = 0f, y = 0f, stackOrder = 0)
+    private val editingNew =
+        ChainState().reduce(ChainEvent.TapOnBoard("board", BoardPoint(0f, 0f), visibleRight = 400f)).state
+
+    @Test
+    fun `an empty Board with nothing edited shows the hint and +`() {
+        val state = boardUiState(board, notes = emptyList(), chain = ChainState(), pan = null, tipAsk = false)
+
+        assertTrue(state.showEmptyHint)
+        assertTrue(state.showAddNote)
+    }
+
+    @Test
+    fun `the hint goes once a Note exists, and + stays`() {
+        val state = boardUiState(board, notes = listOf(note), chain = ChainState(), pan = null, tipAsk = false)
+
+        assertFalse(state.showEmptyHint)
+        assertTrue(state.showAddNote)
+    }
+
+    @Test
+    fun `neither the hint nor + shows while a Note is edited, even on an empty Board`() {
+        val state = boardUiState(board, notes = emptyList(), chain = editingNew, pan = null, tipAsk = false)
+
+        assertFalse(state.showEmptyHint)
+        assertFalse(state.showAddNote)
+    }
+
+    @Test
+    fun `the hint waits for the Notes to load`() {
+        val state = boardUiState(board, notes = null, chain = ChainState(), pan = null, tipAsk = false)
+
+        assertFalse(state.showEmptyHint)
+    }
+
+    @Test
+    fun `nothing is offered before the Board loads`() {
+        val state = boardUiState(board = null, notes = emptyList(), chain = ChainState(), pan = null, tipAsk = false)
+
+        assertFalse(state.showEmptyHint)
+        assertFalse(state.showAddNote)
+    }
+}

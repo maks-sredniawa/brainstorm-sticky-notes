@@ -8,7 +8,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,8 +24,10 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
@@ -56,6 +60,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -139,15 +144,34 @@ fun BoardScreen(
                     )
                 }
             }
-            if (state.showTipAsk) {
-                TipAskCard(
-                    onTip = {
-                        viewModel.answerTipAsk()
-                        onOpenSupport()
-                    },
-                    onDecline = viewModel::answerTipAsk,
-                    modifier = Modifier.align(Alignment.BottomCenter).padding(Spacing.base),
+            if (state.showEmptyHint) {
+                Text(
+                    text = stringResource(R.string.board_empty_hint),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.align(Alignment.Center).padding(horizontal = Spacing.block),
                 )
+            }
+            Column(
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(Spacing.base),
+                modifier = Modifier.align(Alignment.BottomEnd).padding(Spacing.base),
+            ) {
+                if (state.showTipAsk) {
+                    TipAskCard(
+                        onTip = {
+                            viewModel.answerTipAsk()
+                            onOpenSupport()
+                        },
+                        onDecline = viewModel::answerTipAsk,
+                    )
+                }
+                if (state.showAddNote) {
+                    FloatingActionButton(onClick = viewModel::plus) {
+                        Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.board_add_note))
+                    }
+                }
             }
         }
     }

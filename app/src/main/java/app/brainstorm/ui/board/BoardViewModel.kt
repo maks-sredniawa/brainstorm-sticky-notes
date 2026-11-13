@@ -42,6 +42,8 @@ data class BoardUiState(
     val viewport: BoardViewport = BoardViewport(0f, 0f, 1f),
     val editing: NoteInEdit? = null,
     val showTipAsk: Boolean = false,
+    val showAddNote: Boolean = false,
+    val showEmptyHint: Boolean = false,
 )
 
 data class NoteInEdit(
@@ -49,6 +51,34 @@ data class NoteInEdit(
     val position: BoardPoint,
     val colour: NoteColour,
 )
+
+/** [notes] is null until the Board's Notes have loaded, so the empty-state hint never flashes over them. */
+internal fun boardUiState(
+    board: Board?,
+    notes: List<Note>?,
+    chain: ChainState,
+    pan: BoardPoint?,
+    tipAsk: Boolean,
+): BoardUiState {
+    val edited = chain.editing
+    val notEditing = board != null && edited == null
+    return BoardUiState(
+        board = board,
+        notes = notes.orEmpty().filter { it.id != edited?.id },
+        viewport = viewportOf(board, pan),
+        editing =
+            edited?.let { note ->
+                NoteInEdit(
+                    note.id,
+                    note.position,
+                    notes?.find { it.id == note.id }?.colour ?: NoteColour.DEFAULT,
+                )
+            },
+        showTipAsk = tipAsk && edited == null,
+        showAddNote = notEditing,
+        showEmptyHint = notEditing && notes?.isEmpty() == true,
+    )
+}
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class BoardViewModel(
@@ -71,7 +101,7 @@ class BoardViewModel(
         openBoardId
             .filterNotNull()
             .flatMapLatest(repository::observeNotes)
-            .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+            .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     // In memory only: phase-1.md, "What is in, and what is deliberately not".
     private val pan = MutableStateFlow<BoardPoint?>(null)
@@ -88,23 +118,8 @@ class BoardViewModel(
     private val tipAskAnswerable = combine(tipAskDueNow, tipJar.offers) { due, offers -> due && offers.isNotEmpty() }
 
     val state: StateFlow<BoardUiState> =
-        combine(board, notes, editor.state, pan, tipAskAnswerable) { board, notes, chain, pan, tipAsk ->
-            val edited = chain.editing
-            BoardUiState(
-                board = board,
-                notes = notes.filter { it.id != edited?.id },
-                viewport = viewportOf(board, pan),
-                editing =
-                    edited?.let { note ->
-                        NoteInEdit(
-                            note.id,
-                            note.position,
-                            notes.find { it.id == note.id }?.colour ?: NoteColour.DEFAULT,
-                        )
-                    },
-                showTipAsk = tipAsk && edited == null,
-            )
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), BoardUiState())
+        combine(board, notes, editor.state, pan, tipAskAnswerable, ::boardUiState)
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), BoardUiState())
 
     init {
         viewModelScope.launch { openBoardId.value = repository.boardToOpen().id }
@@ -120,6 +135,12 @@ class BoardViewModel(
     fun tapOnBoard(point: BoardPoint) {
         val boardId = board.value?.id ?: return
         carry(ChainEvent.TapOnBoard(boardId, point, visibleRight()))
+    }
+
+    fun plus() {
+        val boardId = board.value?.id ?: return
+        val size = boardSize ?: return
+        carry(ChainEvent.Plus(boardId, viewport().visibleCentre(size), occupied(), visibleRight()))
     }
 
     fun enter() = carry(ChainEvent.Enter(occupied(), visibleRight()))
@@ -171,7 +192,11 @@ class BoardViewModel(
 
     private fun occupied(): List<BoardRect> {
         val edited = editor.state.value.editing
-        val others = notes.value.filter { it.id != edited?.id }.map { noteRect(it, measuredHeights) }
+        val others =
+            notes.value
+                .orEmpty()
+                .filter { it.id != edited?.id }
+                .map { noteRect(it, measuredHeights) }
         return others + listOfNotNull(edited?.let(::editedRect))
     }
 

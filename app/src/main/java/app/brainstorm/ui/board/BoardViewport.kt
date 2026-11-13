@@ -14,4 +14,6 @@ data class BoardViewport(
     fun toScreen(point: BoardPoint): BoardPoint = BoardPoint((point.x - panX) * zoom, (point.y - panY) * zoom)
 
     fun toBoard(point: BoardPoint): BoardPoint = BoardPoint(point.x / zoom + panX, point.y / zoom + panY)
+
+    fun visibleCentre(box: BoardSize): BoardPoint = toBoard(BoardPoint(box.width / 2, box.height / 2))
 }
