@@ -81,8 +81,31 @@ Built and read in [`phase-1.md`](../phase-1.md); the readings and their commands
   the Chain anchored at that Note. **Delete note** in the editing row soft-deletes it with *Undo*
   (ADR-0010), as leaving an existing Note empty does, with the text it had before the edit.
 
-**Still open, and not decided here:** whether the top app bar hides while a Note is typed on a short
-window (the typed Note cannot be seen on a 48 px Board in landscape), where the editing row goes
-when there is no room under the Note, the editing row's styling, and whether a Chain's grid extends
+**Still open, and not decided here:** the editing row's styling, and whether a Chain's grid extends
 to the left of its first Note. Each waits on the owner and gets its own change (*Owner's call* and
-*Known gaps* in `phase-1.md`).
+*Known gaps* in `phase-1.md`). The app bar and the editing row's place in a short window were
+decided the same day (below).
+
+## Amendment, 2026-11-13: a short window gives the app bar's room to the Note
+
+The owner's call, after a design review. In landscape on a phone the keyboard leaves too little of
+the Board for a Note and the row under it: on `pixel-api36` a Note tapped near the top had its
+*Delete note* under the keyboard, and on `small-api30` the typed Note could not be seen at all.
+
+- **While a Note is edited and the window is under 480 dp tall, the top app bar hides** and the
+  Board takes its room. The trigger is the window's height, not the kind of device, and not the
+  keyboard: a hardware keyboard keeps the edit with no soft keyboard, and the layout does not change
+  mid-edit. The bar hides and returns at once, and the Board under the finger does not move when it
+  does. There is no stand-in for Settings or the Board's name; one Back ends the edit and the bar
+  returns.
+- **In that window the editing row moves beside the Note**, on its end side, the way the Chain
+  grows, top-aligned and scaled with it. It does not flip at the screen's edge: the auto-pan brings
+  the Note and the row in together, and a Chain's rows end early enough that the last column's row
+  fits without a sideways pan. The row may overlap the next Slot's edge and an existing Note
+  beside it; placement ignores it.
+- Everywhere else, portrait included, nothing changes: the bar stays and the row sits under the
+  Note.
+
+Read on the emulators in `phase-1.md` (R15 and *Known gaps*). **Still open:** in the shortest
+landscape windows the undo snackbar leaves no room for a Note opened while it shows; that waits on
+the owner (*Owner's call* in `phase-1.md`).
