@@ -62,4 +62,30 @@ class BoardUiStateTest {
         assertEquals("gone", boardUiState(board, listOf(note), editingNew.copy(pendingUndo = "gone"), null, false).undo)
         assertNull(boardUiState(board, listOf(note), ChainState(), pan = null, tipAsk = false).undo)
     }
+
+    @Test
+    fun `on a short window the app bar hides while a Note is edited, and the Board keeps its place on screen`() {
+        val window = BoardWindow(short = true, appBarHeight = 64f, besideRowWidth = 56f)
+        val pan = BoardPoint(10f, 100f)
+
+        val editing = boardUiState(board, listOf(note), editingNew, pan, tipAsk = false, window = window)
+        val idle = boardUiState(board, listOf(note), ChainState(), pan, tipAsk = false, window = window)
+
+        assertTrue(editing.hideAppBar)
+        assertEquals(BoardViewport(10f, 36f, 1f), editing.viewport)
+        assertEquals(64f, editing.appBarShift)
+        assertFalse(idle.hideAppBar)
+        assertEquals(BoardViewport(10f, 100f, 1f), idle.viewport)
+        assertEquals(0f, idle.appBarShift)
+    }
+
+    @Test
+    fun `a tall window keeps the app bar while a Note is edited`() {
+        val window = BoardWindow(short = false, appBarHeight = 64f, besideRowWidth = 56f)
+
+        val state = boardUiState(board, listOf(note), editingNew, pan = null, tipAsk = false, window = window)
+
+        assertFalse(state.hideAppBar)
+        assertEquals(0f, state.appBarShift)
+    }
 }
