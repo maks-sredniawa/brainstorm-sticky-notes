@@ -380,8 +380,9 @@ soft-deleted Note disappears from the Board the moment it is marked, and reappea
 *Built in D:* `+` asks `nearestFreeSlot` for the middle of the Board's box as it is when `+` is
 tapped, before the keyboard rises; the auto-pan then brings the Note above the keyboard (section 5).
 `+` and the tip's card share one column at the Board's bottom, the card above `+`, so neither covers
-the other. The hint waits for the Board's Notes to load, so it never flashes over a Board that has
-Notes. Both are decided in `boardUiState` (`BoardUiStateTest`).
+the other. Both wait for the Board's Notes to load: the hint so it never flashes over a Board that
+has Notes, `+` so it never takes an unloaded Board for empty and lands on a held Slot.
+Both are decided in `boardUiState` (`BoardUiStateTest`).
 On a phone 411 dp wide the middle falls in the Slot at x 176, which leaves less than two Slots to
 its right, so a Chain started with `+` has `rowSlots` 1 and runs down one column (R11). That is
 section 2's rule, not a defect; a tap further left gives a wider row.

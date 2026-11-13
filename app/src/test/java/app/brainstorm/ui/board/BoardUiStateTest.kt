@@ -37,10 +37,11 @@ class BoardUiStateTest {
     }
 
     @Test
-    fun `the hint waits for the Notes to load`() {
+    fun `the hint and + wait for the Notes to load`() {
         val state = boardUiState(board, notes = null, chain = ChainState(), pan = null, tipAsk = false)
 
         assertFalse(state.showEmptyHint)
+        assertFalse(state.showAddNote)
     }
 
     @Test
