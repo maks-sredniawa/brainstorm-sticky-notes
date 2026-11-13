@@ -2,7 +2,9 @@ package app.brainstorm.ui.board
 
 import app.brainstorm.data.Board
 import app.brainstorm.data.Note
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -50,5 +52,14 @@ class BoardUiStateTest {
 
         assertFalse(state.showEmptyHint)
         assertFalse(state.showAddNote)
+    }
+
+    @Test
+    fun `a deletion waiting for Undo is offered, while a Note is edited too`() {
+        val deleted = ChainState(pendingUndo = "gone")
+
+        assertEquals("gone", boardUiState(board, listOf(note), deleted, pan = null, tipAsk = false).undo)
+        assertEquals("gone", boardUiState(board, listOf(note), editingNew.copy(pendingUndo = "gone"), null, false).undo)
+        assertNull(boardUiState(board, listOf(note), ChainState(), pan = null, tipAsk = false).undo)
     }
 }

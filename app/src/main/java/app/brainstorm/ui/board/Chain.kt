@@ -58,7 +58,11 @@ sealed interface ChainEvent {
 
     data object Back : ChainEvent
 
-    data object KeyboardHidden : ChainEvent
+    data class KeyboardHidden(
+        val whileEditing: String?,
+    ) : ChainEvent
+
+    data object Delete : ChainEvent
 
     data class Undo(
         val noteId: String,
@@ -96,7 +100,12 @@ data class ChainState(
 
             is ChainEvent.Enter -> enter(event)
 
-            ChainEvent.Back, ChainEvent.KeyboardHidden -> leave()
+            ChainEvent.Back -> leave()
+
+            is ChainEvent.KeyboardHidden ->
+                if (event.whileEditing == editing?.id) leave() else unchanged()
+
+            ChainEvent.Delete -> delete()
 
             is ChainEvent.Undo ->
                 if (event.noteId == pendingUndo) {
@@ -140,12 +149,22 @@ data class ChainState(
 
             note.isNew -> ChainStep(left, listOfNotNull(NoteWrite.HardDelete(note.id).takeIf { note.written }))
 
-            else -> {
-                val closed = listOfNotNull(pendingUndo?.let(NoteWrite::HardDelete))
-                val deleted = listOf(note.saveOf(note.textBefore), NoteWrite.SoftDelete(note.id))
-                ChainStep(left.copy(pendingUndo = note.id), closed + deleted)
-            }
+            else -> left.softDelete(note.id, listOf(note.saveOf(note.textBefore)))
         }
+    }
+
+    private fun delete(): ChainStep {
+        val note = editing ?: return unchanged()
+        if (note.text.isEmptyNoteText()) return leave()
+        return copy(editing = null, chain = null).softDelete(note.id)
+    }
+
+    private fun softDelete(
+        id: String,
+        before: List<NoteWrite> = emptyList(),
+    ): ChainStep {
+        val closed = listOfNotNull(pendingUndo?.let(NoteWrite::HardDelete))
+        return ChainStep(copy(pendingUndo = id), closed + before + NoteWrite.SoftDelete(id))
     }
 }
 

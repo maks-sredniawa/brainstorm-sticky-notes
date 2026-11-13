@@ -52,7 +52,7 @@ class TravellingEditorTest {
         editor.saveTyped()
         type("")
 
-        editor.carry(ChainEvent.KeyboardHidden)
+        editor.carry(ChainEvent.KeyboardHidden(whileEditing = "n1"))
 
         assertEquals(
             listOf(
