@@ -270,7 +270,8 @@ one meaning everywhere, and a second meaning only for edits would be a second ru
 - **The 240 dp cap holds while editing.** Past it the editor scrolls inside the Note. A Note is short
   (ADR-0008); a cap that grows while typing would push the editing row under the keyboard.
 - **The editing row** sits under the Note being edited: in this phase one icon button, *Delete note*
-  (section 7). Phase 2 adds the Colour swatches beside it.
+  (section 7). Phase 2 adds the Colour swatches beside it. On a window under 480 dp tall it sits
+  beside the Note instead, and the app bar hides (*Owner's call*, decided 2026-11-13).
 
 **A tap on a Note edits it** (E). The Board's tap target sits behind the Notes, so a tap on a Note,
 on the editor or on the tip's card never reaches it; each `NoteCard` takes its own tap, with the same
@@ -291,6 +292,11 @@ height is added under the Note. It runs after every Chain event, every change of
 row's height and every change of the Board's box, which while the keyboard animates is every frame,
 so the spring follows the keyboard up. A Note taller than the box keeps its bottom, where the typing
 is, in view (`panToShow`, `AutoPanTest`).
+*Since the short-window change:* while the app bar is hidden the row's measured width is added at
+the Note's end and the taller of the two sets the height, the margin is `Spacing.tight`, and the pan
+is held as if the bar were shown, so the bar hiding or returning moves nothing on screen and is not
+sprung (`ShortWindowTest`, `BoardUiStateTest`). A Chain started there ends its rows the row's width
+plus its gap early, so the last column's row fits without a sideways pan.
 
 **The keyboard being hidden ends the Chain**, read as `WindowInsets.isImeVisible` going from true to
 false, on every supported version: the gate read it going true on the keyboard's show and false on
@@ -476,17 +482,22 @@ already exists.
   never reaches a user: closed testing opens after phase 3.
 - **A Chain does not survive a process death**, only its text (section 6). The restart also resets
   the pan, so the Note may be off screen until phase 2's pan (R4).
-- **A landscape phone too short for a Note above the keyboard** (`small-api30`: a 48 px Board with
-  Gboard up). There the Note being typed cannot be seen at all: only a sliver of its edge shows
-  between the app bar and Gboard, so the user types blind (`small-api30/r10-4-landscape-rot03.png`).
-  On the taller `pixel-api36` and `urgent-api26` the Note's bottom stays above the keyboard and its
-  top goes under the app bar. Room for it would mean hiding the app bar while typing, an ADR-0008
-  conversation (R2) and the owner's call below.
+- **A landscape phone with the undo snackbar up.** Hiding the app bar gives the Board its room
+  back (*Owner's call*): the typed Note and *Delete note* beside it now fit above the keyboard on
+  `pixel-api36` (107 dp of Board in `landscape-gesture`) and on `small-api30` (86 dp, where the
+  Note could not be seen before). But the undo snackbar takes 64 dp of that, and a Note opened while
+  it shows is pushed above the Board's top, clipped, until the snackbar goes: on `small-api30` in
+  both landscape configurations and on `pixel-api36` in `landscape-gesture`. `pixel-api36`'s
+  `landscape-threebutton`, with Gboard's shorter keyboard, still fits it. What to do there waits on
+  the owner (*Owner's call*).
 - **Undo is one deep** (section 7).
 - **The Colour stand-ins** from phase 0 stay until phase 2.
-- **The editing row in a short window** stays under the Note (E). Where it goes when there is no
-  room under the Note, beside it, waits on the app-bar decision (*Owner's call*), and so does the
-  row's reading in landscape.
+- **The editing row beside the Note may cover the next Slot's edge**, or a Note already on its end
+  side. Placement ignores it, as decided; the row is drawn over.
+- **RTL taps land mirrored.** `onBoard` places a Note with `offset`, which mirrors x in a
+  right-to-left layout, while `BoardTapTarget` reads the tap unmirrored, so in Arabic or Hebrew a tap
+  on empty Board opens the Note on the other side. No shipped language is RTL; the fix belongs with
+  the first one.
 - **The selection toolbar is a separate window.** Long-pressing text in the editor opens the
   platform's copy-and-paste toolbar, which is a floating window of its own. It is system UI the user
   asked for, like Play's purchase sheet in ADR-0010, and R6 is taken without a long-press.
@@ -498,11 +509,14 @@ already exists.
   second Enter would give a one-key way out that list apps have taught people, but it is a new rule
   in ADR-0008, and a stray double Enter would close the keyboard mid-run. Revisit after the closed
   test if testers look for a way out.
-- **Hide the app bar while typing on a short window?** Open. A design review (Fable) recommends
-  hiding it while a Note is edited when the window is under 480 dp tall, which is what would make
-  the typed Note visible on `small-api30` in landscape (*Known gaps*). It changes ADR-0008's screen,
-  so it waits on the owner. It also decides where the editing row goes in a short window, beside
-  the Note rather than under it; E keeps the row under the Note everywhere.
+- **Hide the app bar while typing on a short window?** Decided 2026-11-13: **yes.** While a Note is
+  edited and the window is under 480 dp tall, the app bar hides and the editing row moves beside the
+  Note, on its end side (ADR-0008's second amendment). The trigger is the window's height, never the
+  keyboard. Read in R15.
+- **A Note opened while the undo snackbar shows, on a landscape phone?** Open. The snackbar stays at
+  the Board's bottom and the auto-pan stops at its top, as before; in the shortest windows that
+  leaves less room than a Note needs, so the new Note is out of sight for up to ten seconds
+  (*Known gaps*). Whether the snackbar should move, shrink or give way there is the owner's call.
 
 ## Readings
 
@@ -564,4 +578,4 @@ names the emulator on every command.
 | R12 | The empty-state hint shows on an empty Board and goes once a Note exists; `+` is not shown while a Note is edited (D) | `uiautomator dump` on a fresh install, while editing a `+` Note, after Back from it left blank, and after Back from typed Notes; `pm clear` and `cmd locale set-app-locales … pl` for the Polish copy (API 33+) | **Pass on `pixel-api36` and `urgent-api26`.** *Tap anywhere to add a note* is centred on the empty Board; while a Note is edited neither the hint nor *Add a note* is in the dump, after every Enter too; Back from a blank `+` Note drops it and brings both back; once a Note exists `+` returns and the hint stays gone. Polish on `pixel-api36`: *Dotknij w dowolnym miejscu, aby dodać karteczkę* on two centred lines, unclipped, and *Dodaj karteczkę* on `+`. Evidence: `<phone>/d1-*`, `<phone>/d2-*`, `pixel-api36/d6-pl-empty.*` |
 | R13 | A tap on a Note edits it, with the Note and its editing row above the keyboard, and Enter chains from it (E) | tap a Note low on the Board; `uiautomator dump` for the editor and *Delete note*, `dumpsys window windows` for the keyboard's top; `input text`, Back, pull with `-wal`; tap it again and the action key | **Pass on `pixel-api36` and `urgent-api26`.** The editor holds the Note's text, focused, keyboard up, *Delete note* under it: `pixel-api36` editor bottom 1363 and button bottom 1468 above the keyboard's 1541; `urgent-api26` 875 and 1001 above 1053; the editor's top below the app bar on both. A typed `X` saves `LowCX`. The action key opens the next Note in the Chain anchored at the edited one: to its right on `urgent-api26` (x + 176, same y); below it on `pixel-api36`, where the Note at x 82 dp leaves `rowSlots` 1 (section 2), and to the right from a Note at x 23 dp. **The first build failed one case on both:** a Note edited while a snackbar showed had its editing row under the snackbar, and *Delete note* left the dump. Fixed (the auto-pan stops at the snackbar's top) and re-read twice on `urgent-api26`: button bottom 769, snackbar top 853, keyboard top 1053, and a Note at y 936 panned up to 548. Evidence: `$SCRATCH/e/<phone>/s3*`, `$SCRATCH/e/<phone>/s7*`, `$SCRATCH/e/urgent-api26-fix/r*` |
 | R14 | The undo window closes when the snackbar goes or the app goes to the background, and holds one deletion (E) | delete, wait 13 s; delete, Home within 2 s, wait 3 s; delete one Note, then another within 3 s; pull with `-wal` after each | **Pass on `pixel-api36` and `urgent-api26`.** The snackbar lasts about 10 s (present at 9.7 s, gone at 11.2 s on `urgent-api26`) and then the row is gone. Home inside the window: the row is gone 3 s later. A second deletion hard-deletes the first Note and marks the second, and *Undo* brings back only the second. Re-read on the head's build on `urgent-api26` (`HomeA` then `HomeB` deleted 2.5 s apart: `HomeA` gone, `HomeB` marked; Home: `HomeB` gone). **Back in place of Home: pass on `urgent-api26`**, after the ViewModel closes the window when it is cleared (section 7). `BackA` deleted, keyboard down, row marked; Back inside the window finishes the Activity, and 1.5 s later the row is gone. `BackB` the same, with the database copied inside the app 0.45 s after Back, before the process's `ON_STOP` is due: already gone. A rotation inside the window still keeps *Undo*: `RotB` deleted, `user_rotation 1`, the snackbar is back in landscape with the row marked, and *Undo* there makes it live. Evidence: `$SCRATCH/e/<phone>/s7*`, `s8*`, `$SCRATCH/e/self-4dd4697/`, `$SCRATCH/e/back-r14/` |
-| R15 | The edge-to-edge scenes with the keyboard up: nothing drawn under the keyboard, the bars or the cutout (F) | `python3 scripts/edge-to-edge.py --out <dir> --scene board,board-editing,board-chain,board-deleted-typing` and `--suite empty`, per configuration; `ime` is now one of the checked insets, read from `InsetsSource` and, on API 26, from the `InputMethod` window's visible insets | **Pass on `pixel-api36` in all four configurations and on `urgent-api26` in both three-button ones, but one scene.** `drawn=0` everywhere; the `touch` hits are a seeded Note's edge or the editing row's 48 dp target reaching under the keyboard's top, not anything drawn there. **Unreached in `landscape-gesture` on `pixel-api36`: `board-deleted-typing`**, because the editing row of a Note tapped at the top of a short window sits under the keyboard, so *Delete note* cannot be tapped. That is the open editing-row gap (*Known gaps*, *Owner's call*), and the nightly's `landscape-gesture` cells will be red on it until that is decided. `board-empty-add` reached the keyboard on every cell once the wait was ten seconds; Gboard's first start after a wipe can take longer than three |
+| R15 | The edge-to-edge scenes with the keyboard up: nothing drawn under the keyboard, the bars or the cutout (F) | `python3 scripts/edge-to-edge.py --out <dir> --scene board,board-editing,board-chain,board-deleted-typing` and `--suite empty`, per configuration; `ime` is now one of the checked insets, read from `InsetsSource` and, on API 26, from the `InputMethod` window's visible insets | **Pass on `pixel-api36` in all four configurations and on `urgent-api26` in both three-button ones, but one scene.** `drawn=0` everywhere; the `touch` hits are a seeded Note's edge or the editing row's 48 dp target reaching under the keyboard's top, not anything drawn there. **Unreached in `landscape-gesture` on `pixel-api36`: `board-deleted-typing`**, because the editing row of a Note tapped at the top of a short window sits under the keyboard, so *Delete note* cannot be tapped. `board-empty-add` reached the keyboard on every cell once the wait was ten seconds; Gboard's first start after a wipe can take longer than three. **Re-read 2026-11-13 after the short-window change** (app bar hidden and the row beside the Note under 480 dp), with Gboard, on a `-read-only` `pixel-api36` (location off: a cold boot otherwise restarted `system_server` every two minutes on a `SystemEmergencyHelper` watchdog) and a scratch copy of `small-api30`, whose own AVD another session held. `pixel-api36` `landscape-gesture`: **all four reached**, `board-deleted-typing` included, `drawn=0`; the app bar is gone while a Note is edited, the Board is 107 dp tall and *Delete note* sits beside the Note above the keyboard. Its `statusBars` `touch` hits are the new Note, pushed above the Board's top by the undo snackbar and clipped there (*Known gaps*); ten seconds later, the snackbar gone, the Note and row are in view. `landscape-threebutton`: all four, `drawn=0`, the new Note fits above the snackbar. `portrait-gesture`: unchanged, the bar shown and the row under the Note, all four clean but one `ime` touch. `small-api30` `landscape-gesture` and `landscape-threebutton`: `board`, `board-editing` and `board-chain` reached with `drawn=0`, and the typed Note and its row are now in view; **`board-deleted-typing` unreached in both**, because with the snackbar up the Board has no room for a Note. Not re-read: `portrait-threebutton`, `small-api30` in portrait and the `empty` suite, stopped at the snackbar finding for the owner (*Owner's call*). Evidence: `$SCRATCH/sw/pixel36/`, `$SCRATCH/sw/small30/` |
