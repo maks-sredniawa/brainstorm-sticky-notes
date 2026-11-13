@@ -377,6 +377,15 @@ soft-deleted Note disappears from the Board the moment it is marked, and reappea
 - **The hint**, centred on an empty Board while nothing is edited: *Tap anywhere to add a note*. It
   goes with the first Note and comes back if the Board is empty again.
 
+*Built in D:* `+` asks `nearestFreeSlot` for the middle of the Board's box as it is when `+` is
+tapped, before the keyboard rises; the auto-pan then brings the Note above the keyboard (section 5).
+`+` and the tip's card share one column at the Board's bottom, the card above `+`, so neither covers
+the other. The hint waits for the Board's Notes to load, so it never flashes over a Board that has
+Notes. Both are decided in `boardUiState` (`BoardUiStateTest`).
+On a phone 411 dp wide the middle falls in the Slot at x 176, which leaves less than two Slots to
+its right, so a Chain started with `+` has `rowSlots` 1 and runs down one column (R11). That is
+section 2's rule, not a defect; a tap further left gives a wider row.
+
 **Copy** (English; Polish from it per `docs/translator-brief.md`): `board_add_note` *Add a note*;
 `board_empty_hint` *Tap anywhere to add a note*; `note_text` *Note text*, the editor's accessibility
 label; `note_delete` *Delete note*; `note_deleted` *Note deleted*; `action_undo` *Undo*, which
@@ -407,6 +416,9 @@ already exists.
 - **`AutoPanTest`** (C) — no move when the Note fits with its margin; the smallest pan up, down and
   sideways; the bottom kept for a Note taller than the box; the margin in screen dp at any zoom.
 - **`NoteWriterTest`** (C) — writes are carried out in the order sent, however long each takes.
+- **`BoardUiStateTest`** (D) — the hint and `+` on an empty Board with nothing edited; the hint gone
+  and `+` kept once a Note exists; neither while a Note is edited; no hint before the Notes load and
+  nothing before the Board does. `BoardViewportTest` gains the visible centre `+` places around.
 - **`BoardRepositoryTest`** (instrumented, extended) — upsert inserts and then updates the same row;
   soft delete hides a Note from `observeNotes` and restore brings it back with its position and
   stacking order; hard delete removes it; the highest `stackOrder` counts a Note waiting for *Undo*,
@@ -472,6 +484,11 @@ the evidence was not kept beyond it. Two fixes followed the readings and were re
 emulator that found them: a drag on the Board no longer opens a Note (`aosp-api32`), and the
 500 ms hide window (R10, `small-api30`).
 
+D's readings were taken 2026-11-13 on the D branch (R11, R12), one emulator per subagent on ports
+5720–5726, with Gboard. The first build had `+` at the bottom centre (the column holding it was
+centred and, without the tip's card, only as wide as `+`); it was moved to the bottom end and R11's
+placement half re-read on that build.
+
 **`input text` leaves touch mode**, so after a Chain ended in a reading the Settings icon showed a
 focus ring on `aosp-api32` and `small-api30`. Typed by tapping the keyboard, nothing is focused after
 Back (`aosp-api32`); that is Android's keyboard-navigation focus, not the app's.
@@ -490,3 +507,5 @@ names the emulator on every command.
 | R8 | The instrumented and unit tests pass | `./gradlew test connectedDebugAndroidTest` | **C: pass.** `testDebugUnitTest` 100 tests, 0 failures (C adds `NewlineTransformationTest`, `TravellingEditorTest`, `AutoPanTest`, `NoteWriterTest`); `connectedDebugAndroidTest` on `pixel-api36` 11 tests, 0 failures. Re-read after E |
 | R9 | A hardware Enter chains through the newline fallback | ten rounds of `input text` and `input keyevent KEYCODE_ENTER` on `pixel-api36`; `uiautomator dump` and the pulled rows show ten Notes with no line breaks | **Pass on `pixel-api36` × Gboard and `aosp-api32` × AOSP**: ten `input text HardNN` + `input keyevent KEYCODE_ENTER`, 0 hides, `Hard01`…`Hard10` live, 0 rows with a line break. Evidence: `<phone>/r9-*`, `<phone>/db-r9/` |
 | R10 | A rotation keeps the text, and an open undo window | mid-Chain: `adb shell settings put system accelerometer_rotation 0`, then `user_rotation 1`; `uiautomator dump` for the text and whether a field is focused, `ImeProbe` for the keyboard, and whether Enter still chains. Then delete a Note, rotate back inside the snackbar's window, *Undo*, pull with `-wal`: the row is live | **Text: pass on `pixel-api36`, `small-api30`, `urgent-api26`.** Mid-Chain (`Rot01`, Enter, `Rot02`), `user_rotation 1`: the editor comes back with `Rot02`, focused, keyboard up, and Enter keeps chaining (`Rot03`); rotating back keeps it going; `Rot01`–`Rot03` live after Back. On `small-api30` the first reading **failed**: the keyboard blinked during the rotation and the Chain ended (text kept). Fixed with the 500 ms window (section 5) and re-read on `small-api30`: Chain kept through both rotations, `Rot01`–`Rot03` live, no blank row. The undo half is E's. Evidence: `<phone>/r10-*`, `dev/small/` |
+| R11 | `+` places a Note at the nearest free Slot with the keyboard up, and Enter chains from it, on an empty Board and on a crowded centre (D) | fresh install; tap *Add a note*, three rounds of `input text` and the action key, Back; then three times `+`, `input text`, Back; `uiautomator dump` after each step, `ImeProbe`, pull `brainstorm.db` with `-wal` | **Pass on `pixel-api36` and `urgent-api26`.** On the empty Board `Plus01` lands on the Slot holding the Board's centre before the keyboard rises: (176, 336) on `pixel-api36` (centre 205.7, 390.7 dp), (176, 224) on `urgent-api26` (205.7, 297.7). One keyboard show and no hide through two Enters; `Plus02` and `Plus03` follow down the same column, since a 411 dp Board leaves `rowSlots` 1 (section 8). With the centre taken, `Centre01`–`03` each open with the keyboard up on the free Slot nearest the visible centre, worked by hand from `nearestFreeSlot` against the in-memory pan, and no two Notes overlap. Six live rows exactly as typed, every `+` Note on the 176 × 112 grid, no blank row. On the first build `+` sat at the bottom centre; after the fix it is 16 dp from the Board's right and bottom edges on both (`pixel-api36` [891,2172][1038,2319], `urgent-api26` [891,1605][1038,1752]), and a tap on it still opens a Note with the keyboard up. Evidence: `<phone>/d3-*`, `<phone>/d4-*`, `<phone>/db-d5/`, `<phone>-fix/r-d1*`, `<phone>-fix/r-d2*` |
+| R12 | The empty-state hint shows on an empty Board and goes once a Note exists; `+` is not shown while a Note is edited (D) | `uiautomator dump` on a fresh install, while editing a `+` Note, after Back from it left blank, and after Back from typed Notes; `pm clear` and `cmd locale set-app-locales … pl` for the Polish copy (API 33+) | **Pass on `pixel-api36` and `urgent-api26`.** *Tap anywhere to add a note* is centred on the empty Board; while a Note is edited neither the hint nor *Add a note* is in the dump, after every Enter too; Back from a blank `+` Note drops it and brings both back; once a Note exists `+` returns and the hint stays gone. Polish on `pixel-api36`: *Dotknij w dowolnym miejscu, aby dodać karteczkę* on two centred lines, unclipped, and *Dodaj karteczkę* on `+`. Evidence: `<phone>/d1-*`, `<phone>/d2-*`, `pixel-api36/d6-pl-empty.*` |
