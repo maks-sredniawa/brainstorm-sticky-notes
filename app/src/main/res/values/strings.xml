@@ -27,6 +27,10 @@
     <string name="board_tip_ask_body">If it is useful to you, you can leave the developer a tip. It unlocks nothing, and the app will not ask again.</string>
     <string name="board_tip_ask_accept">Leave a tip</string>
     <string name="board_tip_ask_decline">No thanks</string>
+    <!-- The + button's label, read by TalkBack -->
+    <string name="board_add_note">Add a note</string>
+    <!-- Centred on a Board with no Notes; it goes with the first Note -->
+    <string name="board_empty_hint">Tap anywhere to add a note</string>
     <string name="note_text">Note text</string>
 
     <!-- Common actions -->

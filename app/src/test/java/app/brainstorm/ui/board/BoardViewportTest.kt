@@ -25,4 +25,10 @@ class BoardViewportTest {
         assertEquals(BoardPoint(0f, 0f), viewport.toScreen(BoardPoint(300f, 200f)))
         assertEquals(BoardPoint(20f, 40f), viewport.toScreen(BoardPoint(310f, 220f)))
     }
+
+    @Test
+    fun `the visible centre is the middle of the box in board units`() {
+        val viewport = BoardViewport(panX = 300f, panY = 200f, zoom = 2f)
+        assertEquals(BoardPoint(400f, 350f), viewport.visibleCentre(BoardSize(width = 400f, height = 600f)))
+    }
 }

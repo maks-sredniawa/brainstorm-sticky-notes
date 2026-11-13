@@ -13,6 +13,8 @@
     <string name="board_tip_ask_body">Jeśli ci się przydaje, możesz zostawić twórcy napiwek. Niczego nie odblokowuje, a aplikacja więcej o to nie zapyta.</string>
     <string name="board_tip_ask_accept">Zostaw napiwek</string>
     <string name="board_tip_ask_decline">Nie, dziękuję</string>
+    <string name="board_add_note">Dodaj karteczkę</string>
+    <string name="board_empty_hint">Dotknij w dowolnym miejscu, aby dodać karteczkę</string>
     <string name="note_text">Treść karteczki</string>
 
     <string name="action_back">Wstecz</string>
