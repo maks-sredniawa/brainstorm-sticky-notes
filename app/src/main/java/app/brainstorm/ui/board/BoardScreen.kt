@@ -45,6 +45,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarData
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -57,7 +58,9 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
@@ -122,6 +125,8 @@ fun BoardScreen(
     LaunchedEffect(window) { viewModel.windowChanged(window) }
     val undoInRow = state.hideAppBar && snackbarHostState.currentSnackbarData != null
     val currentUndoInRow by rememberUpdatedState(undoInRow)
+    val lastInRow = remember { mutableStateOf<SnackbarData?>(null) }
+    SideEffect { if (undoInRow) lastInRow.value = snackbarHostState.currentSnackbarData }
     val undoFromRow: () -> Unit = { snackbarHostState.currentSnackbarData?.performAction() }
 
     Scaffold(
@@ -210,7 +215,11 @@ fun BoardScreen(
                         val height = with(density) { it.height.toDp().value }
                         viewModel.snackbarMeasured(if (height > 0f) height + Spacing.base.value else 0f)
                     },
-                ) { if (!currentUndoInRow) Snackbar(it) }
+                ) { data ->
+                    // Undone or timed out from the row, it would otherwise flash in while it fades out.
+                    val fadingFromRow = data != snackbarHostState.currentSnackbarData && data == lastInRow.value
+                    if (!currentUndoInRow && !fadingFromRow) Snackbar(data)
+                }
                 if (state.showTipAsk) {
                     TipAskCard(
                         onTip = {
