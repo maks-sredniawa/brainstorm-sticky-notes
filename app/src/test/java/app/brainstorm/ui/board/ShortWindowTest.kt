@@ -70,4 +70,11 @@ class ShortWindowTest {
     fun `the row's room is taken off in screen units, so it counts for less as the Board zooms in`() {
         assertEquals(422f, BoardViewport(panX = 0f, panY = 0f, zoom = 2f).chainRowEnd(900f, short))
     }
+
+    @Test
+    fun `once the row is drawn wider, with Undo in it, a Chain's rows end at its measured width`() {
+        assertEquals(780f, viewport.chainRowEnd(900f, short, measuredRowWidth = 120f))
+        assertEquals(844f, viewport.chainRowEnd(900f, short, measuredRowWidth = 48f))
+        assertEquals(900f, viewport.chainRowEnd(900f, tall, measuredRowWidth = 120f))
+    }
 }

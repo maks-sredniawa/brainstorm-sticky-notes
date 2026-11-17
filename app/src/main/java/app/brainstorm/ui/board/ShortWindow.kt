@@ -15,12 +15,16 @@ fun BoardWindow.appBarShift(
     zoom: Float,
 ): Float = if (hidesAppBar(editing)) appBarHeight / zoom else 0f
 
-/** The right edge a Chain's rows end at: the visible one, less the Editing row beside the Note. */
+/**
+ * The right edge a Chain's rows end at: the visible one, less the Editing row beside the Note, as
+ * measured once it is drawn, since *Undo* can widen it (ADR-0010).
+ */
 fun BoardViewport.chainRowEnd(
     boxWidth: Float,
     window: BoardWindow,
+    measuredRowWidth: Float = 0f,
 ): Float {
-    val besideRow = if (window.short) window.besideRowWidth else 0f
+    val besideRow = if (window.short) maxOf(window.besideRowWidth, measuredRowWidth) else 0f
     return panX + (boxWidth - besideRow) / zoom
 }
 
