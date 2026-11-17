@@ -106,6 +106,8 @@ the Board for a Note and the row under it: on `pixel-api36` a Note tapped near t
 - Everywhere else, portrait included, nothing changes: the bar stays and the row sits under the
   Note.
 
-Read on the emulators in `phase-1.md` (R15 and *Known gaps*). **Still open:** in the shortest
-landscape windows the undo snackbar leaves no room for a Note opened while it shows; that waits on
-the owner (*Owner's call* in `phase-1.md`).
+- **The undo snackbar gives way there too** (decided 2026-11-17): while a deletion can be undone,
+  its *Undo* sits in the Editing row after *Delete note*, and the snackbar is not drawn (ADR-0010's
+  amendment). In the shortest landscape windows the snackbar left no room for the Note.
+
+Read on the emulators in `phase-1.md` (R15 and *Known gaps*).
