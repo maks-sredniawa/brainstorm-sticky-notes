@@ -31,3 +31,9 @@ new board" would put the pop-up straight back, one step later.
   deleted at the next app start are purged then, which covers a process death during the undo window.
 - Any new feature that is tempted to ask a question has to find an in-place way to do it, or come
   back here with a new ADR.
+
+## Amendment, 2026-11-17: Undo in the Editing row on a short window
+
+While a Note is edited on a window under 480 dp tall (ADR-0008's amendment), the snackbar's *Undo*
+moves into the Editing row after *Delete note* for the rest of the same undo window, which closes
+exactly as before.
