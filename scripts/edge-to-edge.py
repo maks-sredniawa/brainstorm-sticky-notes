@@ -1119,6 +1119,11 @@ def wait_for_keyboard() -> None:
 # a one-line Note's height with its gutter.
 NOTE_FOOTPRINT_DP = (160, 64)
 
+# The undo snackbar's message. Only its text and its action are nodes, not the surface between them,
+# and a tap on that surface is swallowed rather than reaching the Board — on `small-api30` in
+# landscape it was the lowest empty-looking spot. [tap_board] keeps out of the band it spans.
+SNACKBAR_NEEDLE = "Note deleted"
+
 
 def tap_board(_: str = "") -> None:
     """Tap the lowest empty spot on the Board with room for a Note there, and wait for the keyboard.
@@ -1134,6 +1139,9 @@ def tap_board(_: str = "") -> None:
     obstacles = [
         node.bounds for node in content_nodes(nodes) if node.bounds.area < width * height * 0.4
     ] + list(read_insets().values())
+    snackbar = find(nodes, SNACKBAR_NEEDLE, text_only=True)
+    if snackbar:
+        obstacles.append(Rect(0, snackbar.bounds.top - dp_px(16), width, snackbar.bounds.bottom + dp_px(16)))
     note_w, note_h = (dp_px(dp) for dp in NOTE_FOOTPRINT_DP)
     step = dp_px(16)
     for y in range(height - note_h - step, ceiling - 1, -step):
@@ -1561,7 +1569,7 @@ def load_strings(locale: str | None) -> dict[str, str]:
 
 def scene_needles() -> set[str]:
     """Every string this driver will look for on screen, across all suites."""
-    needles = {HOME_NEEDLE}
+    needles = {HOME_NEEDLE, SNACKBAR_NEEDLE}
     if PROMPT_DISMISS is not None:
         needles.add(PROMPT_DISMISS)
     for scene in SCENES:
