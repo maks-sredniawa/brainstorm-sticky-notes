@@ -450,7 +450,6 @@ private fun EditingRow(
     }
 }
 
-/** The undo snackbar's action, detached into the Editing row while the app bar is hidden (ADR-0010). */
 @Composable
 private fun UndoButton(onUndo: () -> Unit) {
     val undo = stringResource(R.string.action_undo)
