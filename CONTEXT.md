@@ -14,7 +14,7 @@ user-facing word genuinely differ, both are written here with the difference sta
 | **Note** | one idea on a Board: short text, a position and a Colour. Polish *karteczka* | card, sticky, post-it, item |
 | **Chain** | the run of Notes typed one after another with Enter, from the first tap until Back or the keyboard is hidden (ADR-0008) | batch, session |
 | **Slot** | a Note-sized cell of the invisible grid the Chain and `+` place new Notes on; free when no Note overlaps it | position, cell |
-| **Editing row** | the strip that goes with the Note being edited, under it, or at its end side while the window is under 480 dp tall (ADR-0008's amendment): *Delete note* now, and there *Undo* too while a deletion can be undone (ADR-0010); the Colour swatches from phase 2 (ADR-0008, ADR-0009) | toolbar, menu, actions |
+| **Editing row** | the strip that goes with the Note being edited, under it, or at its end side while the window is under 480 dp tall (ADR-0008's second amendment): *Delete note* now, and there *Undo* too while a deletion can be undone (ADR-0010); the Colour swatches from phase 2 (ADR-0008, ADR-0009) | toolbar, menu, actions |
 | **Undo window** | the time a deleted Note can still come back: until its snackbar goes, the app goes to the background, or the next deletion (ADR-0010) | grace period, trash |
 | **Colour** | one of the fixed set a Note can take, stored by name, yellow by default | theme, tag, label |
 | **Tip** | a one-off payment to the developer through Google Play that **unlocks nothing** (ADR-0007). The Board mentions it once, after the 30th Note and 30 days, and Auto Backup carries the answer; Help and feedback offers it for good | donation, support the project, premium, supporter |

@@ -1,6 +1,6 @@
 package app.brainstorm.ui.board
 
-/** The window around the Board, in dp, as the screen reads it (ADR-0008, amendment 2026-11-13). */
+/** The window around the Board, in dp, as the screen reads it (ADR-0008's second amendment). */
 data class BoardWindow(
     val short: Boolean = false,
     val appBarHeight: Float = 0f,
@@ -28,7 +28,6 @@ fun BoardViewport.chainRowEnd(
     return panX + (boxWidth - besideRow) / zoom
 }
 
-/** The Note and its Editing row, the area the auto-pan brings into view. */
 fun BoardRect.withEditingRow(
     row: BoardSize,
     beside: Boolean,

@@ -34,6 +34,6 @@ new board" would put the pop-up straight back, one step later.
 
 ## Amendment, 2026-11-17: Undo in the Editing row on a short window
 
-While a Note is edited on a window under 480 dp tall (ADR-0008's amendment), the snackbar's *Undo*
-moves into the Editing row after *Delete note* for the rest of the same undo window, which closes
-exactly as before.
+While a Note is edited on a window under 480 dp tall (ADR-0008's second amendment), the snackbar's
+*Undo* moves into the Editing row after *Delete note* for the rest of the same undo window, which
+closes exactly as before.
