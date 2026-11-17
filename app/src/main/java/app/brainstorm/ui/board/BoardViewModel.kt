@@ -264,7 +264,10 @@ class BoardViewModel(
         return measured.copy(height = measured.height + growth)
     }
 
-    private fun visibleRight(): Float = viewport().chainRowEnd(boardSize?.width ?: 0f, window.value)
+    private fun visibleRight(): Float {
+        val measuredRow = if (editing()) editingRow.width else 0f
+        return viewport().chainRowEnd(boardSize?.width ?: 0f, window.value, measuredRow)
+    }
 
     private fun editedRect(note: EditedNote): BoardRect {
         val (x, y) = note.position

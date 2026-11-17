@@ -33,6 +33,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FloatingActionButton
@@ -43,12 +44,14 @@ import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ScaffoldDefaults
+import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.contentColorFor
@@ -74,7 +77,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -115,6 +120,9 @@ fun BoardScreen(
     UndoSnackbar(state.undo, snackbarHostState, viewModel::undo, viewModel::undoWindowClosed)
     val window = boardWindow()
     LaunchedEffect(window) { viewModel.windowChanged(window) }
+    val undoInRow = state.hideAppBar && snackbarHostState.currentSnackbarData != null
+    val currentUndoInRow by rememberUpdatedState(undoInRow)
+    val undoFromRow: () -> Unit = { snackbarHostState.currentSnackbarData?.performAction() }
 
     Scaffold(
         modifier = modifier,
@@ -172,6 +180,7 @@ fun BoardScreen(
                         note = editing,
                         viewport = viewport,
                         rowBeside = state.hideAppBar,
+                        onUndo = if (undoInRow) undoFromRow else null,
                         onEnter = viewModel::enter,
                         onEnterTyped = viewModel::enterTyped,
                         onDelete = viewModel::delete,
@@ -194,13 +203,14 @@ fun BoardScreen(
                 verticalArrangement = Arrangement.spacedBy(Spacing.base),
                 modifier = Modifier.align(Alignment.BottomEnd).fillMaxWidth().padding(Spacing.base),
             ) {
+                // Kept composed while Undo is in the Editing row: the host owns the undo window's timer.
                 SnackbarHost(
                     snackbarHostState,
                     Modifier.fillMaxWidth().onSizeChanged {
                         val height = with(density) { it.height.toDp().value }
                         viewModel.snackbarMeasured(if (height > 0f) height + Spacing.base.value else 0f)
                     },
-                )
+                ) { if (!currentUndoInRow) Snackbar(it) }
                 if (state.showTipAsk) {
                     TipAskCard(
                         onTip = {
@@ -344,6 +354,7 @@ private fun NoteEditor(
     note: NoteInEdit,
     viewport: BoardViewport,
     rowBeside: Boolean,
+    onUndo: (() -> Unit)?,
     onEnter: () -> Unit,
     onEnterTyped: () -> Unit,
     onDelete: () -> Unit,
@@ -377,7 +388,7 @@ private fun NoteEditor(
                 onKeyboardAction = { onEnter() },
             )
         }
-        EditingRow(onDelete, onRowMeasured, if (rowBeside) rowGapBeside else rowGapUnder)
+        EditingRow(onDelete, onUndo, onRowMeasured, if (rowBeside) rowGapBeside else rowGapUnder)
     }
     val keyboard = LocalSoftwareKeyboardController.current
     // A field that already has focus does not bring a hidden keyboard back by itself.
@@ -411,6 +422,7 @@ private fun NoteAndRow(
 @Composable
 private fun EditingRow(
     onDelete: () -> Unit,
+    onUndo: (() -> Unit)?,
     onMeasured: (BoardSize) -> Unit,
     gap: PaddingValues,
 ) {
@@ -419,10 +431,35 @@ private fun EditingRow(
         Modifier
             .onSizeChanged { with(density) { onMeasured(BoardSize(it.width.toDp().value, it.height.toDp().value)) } }
             .padding(gap),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.tight),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         FilledTonalIconButton(onClick = onDelete) {
             Icon(Icons.Outlined.Delete, contentDescription = stringResource(R.string.note_delete))
         }
+        if (onUndo != null) UndoButton(onUndo)
+    }
+}
+
+/** The undo snackbar's action, detached into the Editing row while the app bar is hidden (ADR-0010). */
+@Composable
+private fun UndoButton(onUndo: () -> Unit) {
+    val undo = stringResource(R.string.action_undo)
+    val announced = stringResource(R.string.note_deleted) + ", " + undo
+    TextButton(
+        onClick = onUndo,
+        colors =
+            ButtonDefaults.textButtonColors(
+                containerColor = MaterialTheme.colorScheme.inverseSurface,
+                contentColor = MaterialTheme.colorScheme.inversePrimary,
+            ),
+        modifier =
+            Modifier.semantics {
+                contentDescription = announced
+                liveRegion = LiveRegionMode.Polite
+            },
+    ) {
+        Text(undo)
     }
 }
 
