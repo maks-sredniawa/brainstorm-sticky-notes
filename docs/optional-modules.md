@@ -181,7 +181,7 @@ are marked.
   seeding seam and point it at your own data
 - **`scripts/edge-to-edge.py`'s SCENES**, `HOME_NEEDLE` and `SEED_RECEIVER`: they walk the
   template's screens and seed through the debug `SeedReceiver` above. Rewrite them against yours
-  the same week — until then the nightly job boots ten emulators to walk screens that do not exist
+  the same week — until then each edge-to-edge run boots ten emulators to walk screens that do not exist
   and reports a red everyone learns to ignore.
 
 ## Around the code
